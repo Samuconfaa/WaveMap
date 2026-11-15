@@ -207,6 +207,10 @@ Semplificazioni dichiarate:
 - la perdita di uno spigolo non è mai negativa (un raggio diffratto non supera lo spazio libero);
 - **nessun percorso misto** riflessione+diffrazione in v1 (D8);
 - le tratte non sono escluse dai muri: li attraversano pagando la perdita di trasmissione.
+- conseguenza visibile: la potenza **totale** ha un gradino sul confine d'ombra di uno spigolo. Il raggio diretto
+  non si annulla nell'ombra ma attraversa il muro con la sua perdita di trasmissione, e la somma è incoerente, quindi
+  la compensazione esatta dell'UTD (campo geometrico + diffratto) non avviene; il solo raggio diffratto è continuo
+  (T20). Lo stesso vale per i confini delle riflessioni, perché non ci sono percorsi misti (D8).
 
 Fonti: R. G. Kouyoumjian, P. H. Pathak, Proc. IEEE 62(11), 1974; ITU-R P.2040. Implementazione originale.
 
