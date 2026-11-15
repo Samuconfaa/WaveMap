@@ -1,19 +1,29 @@
-//! Orchestration of simulation jobs for the UI: starts a worker, polls it every frame, keeps the
-//! last result and turns it into a texture for the provisional grayscale view.
+//! Orchestration of simulation jobs for the UI: starts a worker, polls it every frame, keeps one
+//! result per (floor, band) and prepares what the canvas draws (texture, dead-zone areas) and
+//! what the results panel shows (statistics), with caches so nothing heavy runs every frame.
 //!
 //! No physics here: the scene and the request come from `wavemap-sim`, which works on immutable
-//! snapshots, so the project can be edited (or the job cancelled) at any time.
+//! snapshots, so the project can be edited (or the job cancelled) at any time. Throughput, dead
+//! zones and statistics are computed by `wavemap-sim` from the stored powers, so changing the
+//! threshold, the sensitivity or the throughput table never needs a new simulation (T36).
 
 use std::sync::Arc;
 
 use eframe::egui::{ColorImage, Context, TextureHandle, TextureId, TextureOptions};
 use glam::DVec2;
-use wavemap_core::{Band, FloorId};
+use wavemap_core::rooms::{DetectedRoom, detect_rooms};
+use wavemap_core::{Band, Floor, FloorId, Project, RouterId, ThroughputTable};
+use wavemap_sim::deadzone::{CoverageStats, coverage_stats, dead_zone_mask, indoor_mask};
+use wavemap_sim::throughput::throughput_grid;
 use wavemap_sim::{
-    FloorResult, JobHandle, NO_ROUTER, QualityReport, RayTracing2D, Scene, SimError, SimRequest,
+    FloorResult, JobHandle, Link, NO_ROUTER, QualityReport, RayTracing2D, Scene, SimError,
+    SimRequest,
 };
 
 use crate::i18n::t;
+use crate::results::{
+    ResultView, Scale, dead_runs, hatch_tile, heat_image, power_scale, throughput_scale,
+};
 use crate::state::AppState;
 
 /// `template` with each `{name}` replaced by its value.
@@ -88,33 +98,34 @@ pub fn quality_message(q: &QualityReport) -> (String, bool) {
     }
 }
 
-/// Power mapped to black in the provisional view (dBm).
-pub const GRAY_MIN_DBM: f32 = -100.0;
-/// Power mapped to white in the provisional view (dBm).
-pub const GRAY_MAX_DBM: f32 = -30.0;
-
-/// Gray level of a power: linear between [`GRAY_MIN_DBM`] (0) and [`GRAY_MAX_DBM`] (255).
-pub fn gray_level(dbm: f32) -> u8 {
-    let t = ((dbm - GRAY_MIN_DBM) / (GRAY_MAX_DBM - GRAY_MIN_DBM)).clamp(0.0, 1.0);
-    (t * 255.0).round() as u8
+/// What a simulation depends on, with the fields that only change the *reading* of the result
+/// (sensitivity, dead-zone threshold, room names) neutralised. A result is stale when these
+/// differ from the current project, so moving the threshold slider never marks it stale (T36).
+#[derive(Debug, Clone, PartialEq)]
+struct SimInputs {
+    floor: Floor,
+    request: SimRequest,
 }
 
-/// Grayscale image of a result. Image row 0 is the top, i.e. the highest `y` of the plan, so
-/// the rows of the result grid are flipped.
-pub fn gray_image(result: &FloorResult) -> ColorImage {
-    let mut bytes = Vec::with_capacity(result.cols * result.rows);
-    for row in (0..result.rows).rev() {
-        for col in 0..result.cols {
-            let i = result.index(col, row);
-            let served = result.best_router[i] != NO_ROUTER;
-            bytes.push(if served {
-                gray_level(result.power_dbm[i])
-            } else {
-                0
-            });
-        }
+impl SimInputs {
+    fn of(project: &Project, floor: FloorId, band: Band) -> Option<Self> {
+        let mut f = project.floor(floor)?.clone();
+        f.rooms.clear();
+        let mut request = SimRequest::from_project(project, floor, band).ok()?;
+        request.settings.sensitivity_dbm = 0.0;
+        request.settings.dead_zone_threshold_dbm = 0.0;
+        Some(Self { floor: f, request })
     }
-    ColorImage::from_gray([result.cols, result.rows], &bytes)
+}
+
+/// Dead-zone rectangles `(min, max)` in metres.
+pub type DeadAreas = Arc<Vec<(DVec2, DVec2)>>;
+
+/// Everything the throughput grid depends on besides the result.
+#[derive(Debug, Clone, PartialEq)]
+struct MbpsKey {
+    sensitivity_dbm: f64,
+    table: ThroughputTable,
 }
 
 /// A finished simulation kept for display.
@@ -123,57 +134,200 @@ pub struct Finished {
     pub result: FloorResult,
     /// Quality level the grid was computed at.
     pub quality: QualityReport,
-    /// Project revision the simulation was started from.
-    pub revision: u64,
-    texture: Option<TextureHandle>,
+    /// Router ids in the order of the grid's router indices.
+    pub router_ids: Vec<RouterId>,
+    inputs: Option<SimInputs>,
+    links: Vec<Link>,
+    indoor: Vec<bool>,
+    stale: bool,
+    mbps: Option<(MbpsKey, Arc<Vec<f32>>)>,
+    texture: Option<(ResultView, Scale, TextureHandle)>,
+    dead: Option<(f64, DeadAreas)>,
+    stats: Option<(f64, MbpsKey, Option<CoverageStats>)>,
 }
 
-/// What the canvas needs to draw the result.
-#[derive(Clone, Copy)]
+impl Finished {
+    /// True when the project changed in a way that affects this result.
+    pub fn is_stale(&self) -> bool {
+        self.stale
+    }
+
+    /// Throughput of every cell for the current sensitivity and table (cached).
+    pub fn mbps(&mut self, project: &Project) -> Arc<Vec<f32>> {
+        let key = MbpsKey {
+            sensitivity_dbm: project.settings.sensitivity_dbm,
+            table: project.throughput.clone(),
+        };
+        match &self.mbps {
+            Some((k, grid)) if *k == key => grid.clone(),
+            _ => {
+                let grid = Arc::new(throughput_grid(
+                    &self.result,
+                    &self.links,
+                    &key.table,
+                    key.sensitivity_dbm,
+                ));
+                self.mbps = Some((key, grid.clone()));
+                grid
+            }
+        }
+    }
+
+    /// Colour scale of `view` (the throughput scale follows the best cell).
+    pub fn scale(&mut self, project: &Project, view: ResultView) -> Scale {
+        match view {
+            ResultView::Throughput => throughput_scale(&self.mbps(project)),
+            ResultView::Power | ResultView::Router => power_scale(),
+        }
+    }
+
+    /// Image of `view` (for the texture and the CPU export).
+    pub fn image(&mut self, project: &Project, view: ResultView) -> ColorImage {
+        let mbps = self.mbps(project);
+        let scale = self.scale(project, view);
+        heat_image(&self.result, view, &mbps, &scale)
+    }
+
+    /// Coverage statistics over the rooms for the current threshold (cached).
+    pub fn stats(&mut self, project: &Project) -> Option<CoverageStats> {
+        let threshold = project.settings.dead_zone_threshold_dbm;
+        let key = MbpsKey {
+            sensitivity_dbm: project.settings.sensitivity_dbm,
+            table: project.throughput.clone(),
+        };
+        if let Some((t, k, s)) = &self.stats {
+            if *t == threshold && *k == key {
+                return *s;
+            }
+        }
+        let mbps = self.mbps(project);
+        let s = coverage_stats(&self.result, &self.indoor, threshold, Some(&mbps));
+        self.stats = Some((threshold, key, s));
+        s
+    }
+
+    /// Dead-zone areas for the current threshold (cached).
+    pub fn dead_areas(&mut self, threshold_dbm: f64) -> DeadAreas {
+        match &self.dead {
+            Some((t, runs)) if *t == threshold_dbm => runs.clone(),
+            _ => {
+                let mask = dead_zone_mask(&self.result, threshold_dbm);
+                let runs = Arc::new(dead_runs(&self.result, &mask));
+                self.dead = Some((threshold_dbm, runs.clone()));
+                runs
+            }
+        }
+    }
+
+    /// Values at the model point `p`: power, throughput and serving router.
+    pub fn probe(&mut self, project: &Project, p: DVec2) -> Option<CellInfo> {
+        let (col, row) = self.result.cell_at(p)?;
+        let i = self.result.index(col, row);
+        let r = self.result.best_router[i];
+        if r == NO_ROUTER {
+            return Some(CellInfo {
+                power_dbm: None,
+                mbps: 0.0,
+                router: None,
+            });
+        }
+        let mbps = self.mbps(project).get(i).copied().unwrap_or(0.0);
+        Some(CellInfo {
+            power_dbm: Some(self.result.power_dbm[i]),
+            mbps,
+            router: self.router_ids.get(usize::from(r)).copied(),
+        })
+    }
+}
+
+/// Values of one cell, for the status bar.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct CellInfo {
+    /// Best-server power, `None` where no router reaches.
+    pub power_dbm: Option<f32>,
+    /// Estimated throughput.
+    pub mbps: f32,
+    /// Serving router.
+    pub router: Option<RouterId>,
+}
+
+/// What the canvas needs to draw a result.
+#[derive(Clone)]
 pub struct ResultLayer {
-    /// Texture of the grayscale image.
+    /// Texture of the heatmap.
     pub texture: TextureId,
+    /// Repeating texture of the dead-zone hatching.
+    pub hatch: TextureId,
     /// Lower-left corner in metres.
     pub origin: DVec2,
     /// Size in metres.
     pub size_m: DVec2,
+    /// Dead-zone rectangles in metres.
+    pub dead: DeadAreas,
+    /// The project changed since the run: drawn faded.
+    pub stale: bool,
 }
 
-/// Runs at most one simulation at a time and keeps the last result.
+/// A job being computed, with what is needed to keep its result.
+struct Running {
+    job: JobHandle,
+    floor: FloorId,
+    band: Band,
+    revision: u64,
+    inputs: Option<SimInputs>,
+    links: Vec<Link>,
+    router_ids: Vec<RouterId>,
+    rooms: Vec<DetectedRoom>,
+}
+
+/// Runs at most one simulation at a time and keeps the last result of each (floor, band).
 #[derive(Default)]
 pub struct SimRunner {
-    job: Option<JobHandle>,
-    started_rev: u64,
-    finished: Option<Finished>,
+    running: Option<Running>,
+    results: Vec<Finished>,
+    checked_revision: Option<u64>,
+    hatch: Option<TextureHandle>,
 }
 
 impl SimRunner {
     /// True while a job is running.
     pub fn is_running(&self) -> bool {
-        self.job.is_some()
+        self.running.is_some()
     }
 
     /// Progress of the running job in `[0, 1]`.
     pub fn progress(&self) -> Option<f32> {
-        self.job.as_ref().map(|j| j.control().progress())
+        self.running.as_ref().map(|r| r.job.control().progress())
     }
 
     /// Quality level and restarts of the running job (level 0 = full quality).
     pub fn running_level(&self) -> Option<(u8, u8)> {
-        self.job
+        self.running
             .as_ref()
-            .map(|j| (j.control().level(), j.control().restarts()))
+            .map(|r| (r.job.control().level(), r.job.control().restarts()))
     }
 
-    /// Quality of the kept result of `floor`, if any.
-    pub fn quality_for(&self, floor: Option<FloorId>) -> Option<&QualityReport> {
-        self.finished
-            .as_ref()
-            .filter(|f| Some(f.result.floor) == floor)
-            .map(|f| &f.quality)
+    /// The kept result of `floor` at `band`.
+    pub fn result(&self, floor: Option<FloorId>, band: Band) -> Option<&Finished> {
+        self.results
+            .iter()
+            .find(|f| Some(f.result.floor) == floor && f.result.band == band)
     }
 
-    /// Starts a simulation of the floor shown in the canvas. Replaces nothing until it ends.
+    /// Mutable access to the kept result of `floor` at `band`.
+    pub fn result_mut(&mut self, floor: Option<FloorId>, band: Band) -> Option<&mut Finished> {
+        self.results
+            .iter_mut()
+            .find(|f| Some(f.result.floor) == floor && f.result.band == band)
+    }
+
+    /// True when a result for `floor` at `band` is kept (stale or not).
+    pub fn has_result_for(&self, floor: Option<FloorId>, band: Band) -> bool {
+        self.result(floor, band).is_some()
+    }
+
+    /// Starts a simulation of `band` on the floor shown in the canvas. The previous result of
+    /// that floor and band stays until the new one is ready.
     pub fn start(&mut self, state: &AppState, band: Band) -> Result<(), SimError> {
         if self.is_running() {
             return Ok(());
@@ -184,38 +338,55 @@ impl SimRunner {
             .floor(floor_id)
             .ok_or(SimError::FloorNotFound)?;
         let scene = Arc::new(Scene::compile(floor));
-        let request = Arc::new(SimRequest::from_project(&state.project, floor_id, band)?);
-        self.started_rev = state.revision();
-        self.job = Some(JobHandle::spawn(
-            Arc::new(RayTracing2D),
-            scene,
-            request,
-            None,
-            true,
-        ));
+        let request = SimRequest::from_project(&state.project, floor_id, band)?;
+        let links = request.links();
+        let router_ids = request.routers.iter().map(|r| r.id).collect();
+        let job = JobHandle::spawn(Arc::new(RayTracing2D), scene, Arc::new(request), None, true);
+        self.running = Some(Running {
+            job,
+            floor: floor_id,
+            band,
+            revision: state.revision(),
+            inputs: SimInputs::of(&state.project, floor_id, band),
+            links,
+            router_ids,
+            rooms: detect_rooms(&floor.walls),
+        });
         Ok(())
     }
 
     /// Asks the running job to stop.
     pub fn cancel(&self) {
-        if let Some(j) = &self.job {
-            j.cancel();
+        if let Some(r) = &self.running {
+            r.job.cancel();
         }
     }
 
     /// Collects the result of a finished job. Returns the error worth showing to the user
     /// (a cancellation is not one).
     pub fn poll(&mut self) -> Option<SimError> {
-        let outcome = self.job.as_mut()?.try_result()?;
-        self.job = None;
+        let outcome = self.running.as_mut()?.job.try_result()?;
+        let run = self.running.take()?;
         match outcome {
             Ok(output) => {
-                self.finished = Some(Finished {
+                let indoor = indoor_mask(&output.result, &run.rooms);
+                self.results
+                    .retain(|f| (f.result.floor, f.result.band) != (run.floor, run.band));
+                self.results.push(Finished {
                     result: output.result,
                     quality: output.quality,
-                    revision: self.started_rev,
+                    router_ids: run.router_ids,
+                    inputs: run.inputs,
+                    links: run.links,
+                    indoor,
+                    stale: false,
+                    mbps: None,
                     texture: None,
+                    dead: None,
+                    stats: None,
                 });
+                // The project may have changed during the run: check again.
+                self.checked_revision = self.checked_revision.filter(|r| *r == run.revision);
                 None
             }
             Err(SimError::Cancelled) => None,
@@ -223,52 +394,68 @@ impl SimRunner {
         }
     }
 
-    /// Forgets the last result.
-    pub fn clear(&mut self) {
-        self.finished = None;
+    /// Forgets the result of `floor` at `band`.
+    pub fn clear(&mut self, floor: Option<FloorId>, band: Band) {
+        self.results
+            .retain(|f| !(Some(f.result.floor) == floor && f.result.band == band));
     }
 
-    /// True when a result exists but the project changed after it was computed.
-    pub fn is_stale(&self, revision: u64) -> bool {
-        self.finished
-            .as_ref()
-            .is_some_and(|f| f.revision != revision)
+    /// Updates the stale flags after a project change. Cheap when nothing changed.
+    pub fn refresh(&mut self, state: &AppState) {
+        if self.checked_revision == Some(state.revision()) {
+            return;
+        }
+        self.checked_revision = Some(state.revision());
+        for f in &mut self.results {
+            let now = SimInputs::of(&state.project, f.result.floor, f.result.band);
+            f.stale = now.is_none() || now != f.inputs;
+        }
     }
 
-    /// True when a result for `floor` is kept (stale or not).
-    pub fn has_result_for(&self, floor: Option<FloorId>) -> bool {
-        self.finished
-            .as_ref()
-            .is_some_and(|f| Some(f.result.floor) == floor)
-    }
-
-    /// Layer to draw for `floor`, if there is a result of that floor computed from `revision`.
-    /// Uploads the texture on first use.
+    /// Layer to draw for `floor` at `band` in `view`. Uploads textures when needed.
     pub fn layer(
         &mut self,
         ctx: &Context,
+        project: &Project,
         floor: Option<FloorId>,
-        revision: u64,
+        band: Band,
+        view: ResultView,
     ) -> Option<ResultLayer> {
-        let f = self.finished.as_mut()?;
-        if Some(f.result.floor) != floor || f.revision != revision {
-            return None;
-        }
-        if f.texture.is_none() {
-            // A coarser grid than configured is smoothed for display only (bilinear filter);
-            // the values of the cells are unchanged.
-            let filter = if f.quality.used.grid_m > f.quality.configured.grid_m {
+        let hatch = self
+            .hatch
+            .get_or_insert_with(|| {
+                ctx.load_texture(
+                    "dead_zone_hatch",
+                    hatch_tile(),
+                    TextureOptions::NEAREST_REPEAT,
+                )
+            })
+            .id();
+        let f = self.result_mut(floor, band)?;
+        let scale = f.scale(project, view);
+        let fresh = matches!(&f.texture, Some((v, s, _)) if *v == view && *s == scale);
+        if !fresh {
+            // A grid coarser than configured is smoothed for display only (bilinear filter);
+            // the values of the cells are unchanged. The router view is never smoothed.
+            let filter = if f.quality.used.grid_m > f.quality.configured.grid_m
+                && view != ResultView::Router
+            {
                 TextureOptions::LINEAR
             } else {
                 TextureOptions::NEAREST
             };
-            f.texture = Some(ctx.load_texture("sim_debug", gray_image(&f.result), filter));
+            let image = f.image(project, view);
+            f.texture = Some((view, scale, ctx.load_texture("sim_result", image, filter)));
         }
-        let texture = f.texture.as_ref()?.id();
+        let texture = f.texture.as_ref()?.2.id();
+        let dead = f.dead_areas(project.settings.dead_zone_threshold_dbm);
         Some(ResultLayer {
             texture,
+            hatch,
             origin: f.result.origin,
             size_m: DVec2::new(f.result.cols as f64, f.result.rows as f64) * f.result.cell_m,
+            dead,
+            stale: f.stale,
         })
     }
 }
@@ -323,29 +510,99 @@ mod tests {
         assert!(msg.contains("73 s su 60 s"), "{msg}");
     }
 
-    #[test]
-    fn gray_scale_is_clamped_and_monotonic() {
-        assert_eq!(gray_level(-150.0), 0);
-        assert_eq!(gray_level(-30.0), 255);
-        assert_eq!(gray_level(0.0), 255);
-        assert!(gray_level(-60.0) > gray_level(-80.0));
-    }
-
-    #[test]
-    fn runner_computes_and_keeps_a_result() {
-        let state = AppState::new(apartment_2br());
-        let mut runner = SimRunner::default();
-        runner.start(&state, Band::Ghz2_4).expect("starts");
-        assert!(runner.is_running());
+    fn finish(runner: &mut SimRunner) {
         let t0 = std::time::Instant::now();
         while runner.is_running() {
             assert!(runner.poll().is_none(), "no error expected");
             assert!(t0.elapsed().as_secs() < 30, "job did not finish");
             std::thread::sleep(std::time::Duration::from_millis(2));
         }
-        assert!(runner.has_result_for(state.floor));
-        assert!(!runner.is_stale(state.revision()));
-        assert!(runner.is_stale(state.revision() + 1));
+    }
+
+    #[test]
+    fn runner_keeps_one_result_per_floor_and_band() {
+        let mut state = AppState::new(apartment_2br());
+        let mut runner = SimRunner::default();
+        runner.start(&state, Band::Ghz2_4).expect("starts");
+        assert!(runner.is_running());
+        finish(&mut runner);
+        runner.start(&state, Band::Ghz5).expect("starts");
+        finish(&mut runner);
+        assert!(runner.has_result_for(state.floor, Band::Ghz2_4));
+        assert!(runner.has_result_for(state.floor, Band::Ghz5));
+        runner.refresh(&state);
+        assert!(
+            !runner
+                .result(state.floor, Band::Ghz5)
+                .expect("kept")
+                .is_stale()
+        );
+
+        // A real change marks every result of the floor stale.
+        let f = state.floor.expect("floor");
+        let wall = state.project.floor(f).expect("floor").walls[0].id;
+        assert!(state.edit(|p| p.remove_wall(f, wall)), "removed");
+        runner.refresh(&state);
+        assert!(
+            runner
+                .result(state.floor, Band::Ghz2_4)
+                .expect("kept")
+                .is_stale()
+        );
+        runner.clear(state.floor, Band::Ghz2_4);
+        assert!(!runner.has_result_for(state.floor, Band::Ghz2_4));
+        assert!(runner.has_result_for(state.floor, Band::Ghz5));
+    }
+
+    #[test]
+    fn t36_threshold_and_sensitivity_changes_keep_the_result_fresh() {
+        let mut state = AppState::new(apartment_2br());
+        let mut runner = SimRunner::default();
+        runner.start(&state, Band::Ghz5).expect("starts");
+        finish(&mut runner);
+        let floor = state.floor;
+        let before = runner
+            .result(floor, Band::Ghz5)
+            .expect("kept")
+            .result
+            .clone();
+        let stats0 = runner
+            .result_mut(floor, Band::Ghz5)
+            .expect("kept")
+            .stats(&state.project)
+            .expect("stats");
+
+        // The apartment is small (-45..-24 dBm at 5 GHz): -42 dBm leaves some cells out.
+        state.edit(|p| p.settings.dead_zone_threshold_dbm = -42.0);
+        state.edit(|p| p.settings.sensitivity_dbm = -70.0);
+        state.edit(|p| p.throughput.mac_efficiency = 0.5);
+        runner.refresh(&state);
+        let f = runner.result_mut(floor, Band::Ghz5).expect("kept");
+        assert!(!f.is_stale(), "reading parameters do not need a new run");
+        assert_eq!(f.result, before, "the grid is not recomputed");
+        let stats1 = f.stats(&state.project).expect("stats");
+        assert!(stats1.covered_fraction < stats0.covered_fraction);
+        assert!(stats1.mean_mbps < stats0.mean_mbps);
+    }
+
+    #[test]
+    fn probe_reports_power_throughput_and_router() {
+        let state = AppState::new(apartment_2br());
+        let mut runner = SimRunner::default();
+        runner.start(&state, Band::Ghz5).expect("starts");
+        finish(&mut runner);
+        let router = state.project.routers[0].clone();
+        let f = runner.result_mut(state.floor, Band::Ghz5).expect("kept");
+        let info = f
+            .probe(&state.project, router.position + DVec2::new(1.0, 0.3))
+            .expect("inside the grid");
+        assert_eq!(info.router, Some(router.id));
+        assert!(info.power_dbm.expect("served") > -60.0);
+        assert!(info.mbps > 0.0);
+        assert!(
+            f.probe(&state.project, DVec2::new(-100.0, -100.0))
+                .is_none()
+        );
     }
 
     #[test]
@@ -363,11 +620,11 @@ mod tests {
         }
         assert_eq!(state.project, before);
         // A cancelled run either never produced a result or finished just before the flag.
+        runner.refresh(&state);
         assert!(
             runner
-                .finished
-                .as_ref()
-                .is_none_or(|f| f.revision == state.revision())
+                .result(state.floor, Band::Ghz2_4)
+                .is_none_or(|f| !f.is_stale())
         );
     }
 
