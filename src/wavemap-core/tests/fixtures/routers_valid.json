@@ -1,0 +1,45 @@
+{
+  "db_version": 1,
+  "routers": [
+    {
+      "id": "t-a",
+      "vendor": "Test",
+      "model": "Model t-a",
+      "standard": "ax",
+      "antennas": 4,
+      "tx_power_dbm": {
+        "ghz_2_4": 20.0,
+        "ghz_5": 23.0
+      },
+      "antenna_gain_dbi": 3.0
+    },
+    {
+      "id": "t-b",
+      "vendor": "Test",
+      "model": "Model t-b",
+      "standard": "ac",
+      "antennas": 2,
+      "tx_power_dbm": {
+        "ghz_2_4": 20.0,
+        "ghz_5": 23.0
+      },
+      "antenna_gain_dbi": 3.0
+    },
+    {
+      "id": "t-c",
+      "vendor": "Test",
+      "model": "Model t-c",
+      "standard": "ax",
+      "antennas": 4,
+      "tx_power_dbm": {
+        "ghz_2_4": 20.0,
+        "ghz_5": 23.0
+      },
+      "antenna_gain_dbi": 3.0,
+      "channel_width_mhz": {
+        "ghz_2_4": 20,
+        "ghz_5": 80
+      }
+    }
+  ]
+}
