@@ -16,6 +16,7 @@ eframe = { version = "0.37", default-features = false, features = ["default_font
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["float_roundtrip"] }
 directories = "6"
+rfd = { version = "0.17", default-features = false, features = ["xdg-portal"] }
 thiserror = "2"
 glam = { version = "0.34", features = ["serde"] }
 proptest = "1"
