@@ -84,8 +84,8 @@ Valori analitici di riferimento (default: 2.45 GHz / 5.50 GHz, `n = 2`, TX 20 dB
 | T66 | Regressione | `apartment_2br` | Simulare con default | Valori sulle sonde entro ±0.5 dB dai golden | A | 12 | ⬜ | |
 | T67 | Regressione | `townhouse_2floor` | Simulare con default | Valori sulle sonde entro ±0.5 dB dai golden | A | 12 | ⬜ | |
 | T68 | Router | Posizionamento | Piazzare, spostare, ruotare | Posizione/orientamento aggiornati, annulla funziona | M | 05 | ⬜ | |
-| T69 | Editor | Disegno e materiali | Disegnare muro, porta, finestra | Oggetti creati con materiale e spessore | M | 04 | ⬜ | Da eseguire a mano: l'app si avvia senza errori (smoke test 10 s), ma il disegno col mouse non è stato provato da un umano |
-| T70 | Editor | Rilevamento stanze | Chiudere un ciclo | Stanza rilevata, rinominabile | A | 04 | ✅ | `closing_a_loop_detects_a_room`, `three_room_house_survives_save_and_reload` (3 stanze da cicli chiusi, nome assegnato e salvato). La rinomina dal pannello è da provare a mano insieme a T69 |
+| T69 | Editor | Disegno e materiali | Disegnare muro, porta, finestra | Oggetti creati con materiale e spessore | M | 04 | ✅ | Eseguito su macOS pilotando l'app (clic reali, 15 nov 2026): casa 9×4 m con 2 tramezzi, porta e finestra, partizione cambiata in cartongesso; annulla/ripristino da tastiera; salva (dialogo nativo) e riapri identica. Limiti: solo macOS, nessun test di Windows/Linux |
+| T70 | Editor | Rilevamento stanze | Chiudere un ciclo | Stanza rilevata, rinominabile | A | 04 | ✅ | `closing_a_loop_detects_a_room`, `three_room_house_survives_save_and_reload` (3 stanze da cicli chiusi, nome assegnato e salvato). Rinomina dal pannello provata a mano (Salotto, Camera) e ricaricata |
 
 ## Casi limite aggiuntivi
 
