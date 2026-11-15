@@ -42,6 +42,103 @@ fn check_point(name: &str, p: DVec2) -> Result<(), ValidationError> {
 }
 
 impl Project {
+    /// Rebuilds a project from already-parsed parts (used by persistence). The caller must run
+    /// [`Project::check_integrity`] afterwards: nothing is validated here.
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn from_parts(
+        name: String,
+        floors: Vec<Floor>,
+        routers: Vec<RouterInstance>,
+        settings: SimSettings,
+        attenuation: AttenuationTable,
+        reflection: ReflectionTable,
+        slab: SlabTable,
+        next_id: u64,
+    ) -> Self {
+        Self {
+            name,
+            floors,
+            routers,
+            settings,
+            attenuation,
+            reflection,
+            slab,
+            next_id,
+        }
+    }
+
+    /// Next id that will be handed out (persisted so ids are never reused).
+    pub fn next_id(&self) -> u64 {
+        self.next_id
+    }
+
+    /// Full consistency check of a project that did not come from the builders (loaded files,
+    /// E18) or is about to be written: finite values in range, unique ids below `next_id`,
+    /// valid cross references, valid settings and tables.
+    pub fn check_integrity(&self) -> Result<(), CoreError> {
+        let mut seen = std::collections::HashSet::new();
+        let mut claim = |id: u64| -> Result<(), CoreError> {
+            if id >= self.next_id || !seen.insert(id) {
+                return Err(CoreError::InvalidParameter {
+                    name: "id",
+                    reason: format!("id {id} is duplicated or not below next_id"),
+                });
+            }
+            Ok(())
+        };
+        for floor in &self.floors {
+            claim(floor.id.0)?;
+            check_range("elevation_m", floor.elevation_m, -100.0, 1000.0)?;
+            for w in &floor.walls {
+                claim(w.id.0)?;
+                check_point("wall_a_m", w.a)?;
+                check_point("wall_b_m", w.b)?;
+                check_range(
+                    "thickness_cm",
+                    w.thickness_cm,
+                    f64::MIN_POSITIVE,
+                    MAX_THICKNESS_CM,
+                )?;
+            }
+            for o in &floor.openings {
+                claim(o.id.0)?;
+                if !floor.walls.iter().any(|w| w.id == o.wall) {
+                    return Err(CoreError::NotFound {
+                        kind: "wall",
+                        id: o.wall.0,
+                    });
+                }
+                check_range("offset_m", o.offset_m, 0.0, MAX_COORD_M)?;
+                check_range("width_m", o.width_m, f64::MIN_POSITIVE, MAX_COORD_M)?;
+                check_range(
+                    "thickness_cm",
+                    o.thickness_cm,
+                    f64::MIN_POSITIVE,
+                    MAX_THICKNESS_CM,
+                )?;
+            }
+            for r in &floor.rooms {
+                claim(r.id.0)?;
+                check_point("room_seed_m", r.seed)?;
+            }
+        }
+        for r in &self.routers {
+            claim(r.id.0)?;
+            if self.floor(r.floor).is_none() {
+                return Err(CoreError::NotFound {
+                    kind: "floor",
+                    id: r.floor.0,
+                });
+            }
+            r.validate()?;
+        }
+        self.settings.validate()?;
+        self.attenuation.validate()?;
+        self.reflection.validate()?;
+        self.slab.validate()?;
+        Ok(())
+    }
+
     /// Empty project with default settings and tables.
     pub fn new(name: impl Into<String>) -> Self {
         Self {

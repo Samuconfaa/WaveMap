@@ -28,30 +28,40 @@ Nessuna.
 
 ### 1. Database router (`routers.json`)
 
+Incorporato nel binario da `src/wavemap-core/data/routers.json` (sola lettura); il DB utente ha lo stesso formato e sta in `<cartella di configurazione>/user_routers.json` (`directories`, applicazione `WaveMapRF`; scrittura atomica).
+
 ```json
 {
   "db_version": 1,
   "routers": [
     {
-      "id": "example-ax-4x4",
-      "model": "Esempio AX 4x4",
-      "vendor": "Esempio",
+      "id": "generic-wifi6-4x4",
+      "vendor": "Generic",
+      "model": "Generic Wi-Fi 6 (802.11ax) 4x4",
+      "standard": "ax",
+      "antennas": 4,
       "tx_power_dbm": { "ghz_2_4": 20.0, "ghz_5": 23.0 },
       "antenna_gain_dbi": 3.0,
-      "standard": "ax",
-      "antennas": 4
+      "channel_width_mhz": { "ghz_2_4": 40, "ghz_5": 160 }
     }
   ]
 }
 ```
 
-Regole di validazione:
-- campi obbligatori: `id` (univoco), `model`, `tx_power_dbm.ghz_2_4`, `tx_power_dbm.ghz_5`, `antenna_gain_dbi`, `standard` ∈ {`n`,`ac`,`ax`,`be`}, `antennas` ≥ 1;
-- `tx_power_dbm` > 0 e ≤ 36 dBm; `antenna_gain_dbi` tra 0 e 15;
-- voci non valide sono **scartate con avviso** (le altre vengono caricate); il DB utente non può sovrascrivere `id` del DB incorporato;
-- il progetto conserva una **copia delle specifiche** dei router usati, così si apre anche senza la voce nel DB.
+Regole di validazione (implementate in `RouterEntry::check`, it-03):
+- campi obbligatori: `id` (univoco, non vuoto), `model`, `tx_power_dbm.ghz_2_4`, `tx_power_dbm.ghz_5`, `antenna_gain_dbi`, `standard` ∈ {`n`,`ac`,`ax`,`be`}, `antennas`;
+- facoltativi: `vendor` (default `Unknown`), `channel_width_mhz` (default 40 MHz a 2.4 GHz, 160 MHz a 5 GHz; valori ammessi 20/40/80/160/320);
+- `tx_power_dbm` > 0 e ≤ 36 dBm; `antenna_gain_dbi` tra 0 e 15; `antennas` tra 1 e 16;
+- voci non valide (o con `id` ripetuto) sono **scartate con avviso** (indice e motivo), le altre vengono caricate; il DB utente non può sovrascrivere `id` del DB incorporato;
+- errori a livello di file (JSON non valido, `db_version` mancante, `routers` mancante) sono errori; `db_version` più recente di quella supportata è un errore;
+- se il DB utente non si legge all'avvio, l'app parte con i soli router incorporati, mostra l'avviso e **non riscrive mai** il file (aggiunte e rimozioni sono rifiutate finché non si risolve);
+- il pattern d'antenna delle voci di catalogo è sempre omnidirezionale; il progetto conserva una **copia completa delle specifiche** (`RouterSpec`, con pattern) dei router usati, così si apre anche senza la voce nel DB.
 
-I valori nel DB incorporato sono approssimazioni di dati di targa; non sono misure.
+I valori nel DB incorporato sono **approssimazioni tipiche di profili generici**, dichiarate come tali; non sono misure né dati di targa di modelli commerciali.
+
+#### Preferenze (`preferences.json`)
+
+In `<cartella di configurazione>/preferences.json`: `{ "schema_version": 1, "lang": "it" | "en" | null, "advanced_mode": false }`. File mancante = default; file danneggiato o più recente = errore mostrato all'utente (mai reset silenzioso).
 
 ### 2. CSV di calibrazione
 
@@ -76,51 +86,66 @@ Errori per riga (la riga è scartata, le altre restano): coordinate fuori dal pi
 
 ### 3. Progetto (`.wmap.json`)
 
-Struttura di alto livello (schema v1):
+Struttura di alto livello (schema v1, DTO in `core::persistence::schema_v1`):
 
 ```json
 {
   "schema_version": 1,
   "app_version": "0.1.0",
   "name": "Appartamento",
+  "next_id": 15,
   "floors": [
     {
-      "id": "f0", "name": "Piano terra", "elevation_m": 0.0,
+      "id": 1, "name": "Piano terra", "elevation_m": 0.0,
       "slab_material": "reinforced_concrete",
       "walls": [
-        { "id": "w1", "a": [0.0, 0.0], "b": [10.0, 0.0],
-          "material": "brick", "thickness_cm": 30.0 }
+        { "id": 2, "a": [0.0, 0.0], "b": [10.0, 0.0],
+          "material": "brick", "thickness_cm": 12.0 }
       ],
       "openings": [
-        { "id": "o1", "wall": "w1", "kind": "door", "offset_m": 2.0, "width_m": 0.9,
+        { "id": 3, "wall": 2, "kind": "door", "offset_m": 2.0, "width_m": 0.9,
           "material": "wood", "thickness_cm": 4.0, "open": false }
       ],
-      "rooms": [ { "id": "r1", "name": "Soggiorno", "seed": [3.0, 3.0] } ]
+      "rooms": [ { "id": 4, "name": "Soggiorno", "seed": [3.0, 3.0] } ]
     }
   ],
   "routers": [
-    { "id": "rt1", "spec": { "...": "copia di RouterSpec" },
-      "floor": "f0", "position_m": [2.0, 2.0], "height_m": 1.5,
-      "orientation_deg": 0.0, "pattern": { "kind": "omni" } }
+    { "id": 5, "name": "Router", "floor": 1, "position_m": [2.0, 2.0],
+      "height_m": 1.5, "orientation_deg": 0.0,
+      "spec": { "id": "generic-wifi6-4x4", "vendor": "Generic", "model": "...",
+                "standard": "ax", "antennas": 4,
+                "tx_power_dbm": { "ghz_2_4": 20.0, "ghz_5": 23.0 },
+                "antenna_gain_dbi": { "ghz_2_4": 3.0, "ghz_5": 3.0 },
+                "channel_width_mhz": { "ghz_2_4": 40, "ghz_5": 160 },
+                "pattern": { "kind": "omni" } } }
   ],
   "settings": {
-    "grid_m": 0.25, "dead_zone_dbm": -75.0,
-    "sensitivity_dbm": { "ghz_2_4": -85.0, "ghz_5": -80.0 },
-    "reflection_order": 2, "diffraction_order": 2, "time_budget_s": 60,
+    "grid_m": 0.25, "receiver_height_m": 1.0, "receiver_gain_dbi": 0.0,
+    "sensitivity_dbm": -90.0, "dead_zone_dbm": -75.0,
     "path_loss_exponent": { "ghz_2_4": 2.0, "ghz_5": 2.0 },
-    "receiver_height_m": 1.0, "receiver_gain_dbi": 0.0
+    "reflection_order": 2, "diffraction_order": 2, "time_budget_s": 60.0
   },
-  "tables": { "attenuation_db_per_cm": {}, "reflection_loss_db": {}, "slab_loss_db": {}, "throughput": {} },
-  "calibration": null
+  "tables": {
+    "attenuation_db_per_cm": { "brick": { "ghz_2_4": 0.7, "ghz_5": 1.0 } },
+    "reflection_loss_db": { "brick": 8.0 },
+    "slab_loss_db": { "reinforced_concrete": { "ghz_2_4": 18.0, "ghz_5": 24.0 } }
+  }
 }
 ```
 
+(Le tabelle vere contengono tutti e 5 i materiali: `drywall`, `brick`, `reinforced_concrete`, `glass`, `wood`; un materiale mancante è un errore.)
+
+Differenze rispetto alla bozza iniziale: id numerici (interi, mai riusati, `next_id` persistito); `settings` riflette `SimSettings` reale (sensibilità unica, non per banda); `tables.throughput` e `calibration` **non ci sono ancora** (arrivano con it-10 e it-12, con migrazione v1→v2 se il formato cambia).
+
 Regole:
-- `schema_version` intero, incrementato a ogni cambio incompatibile; ogni salto ha una migrazione testata (`migrate_vN_to_vN+1`).
-- Versione più recente di quella supportata → errore con versione richiesta/supportata. Versione più vecchia → migrazione in memoria; il salvataggio scrive l'ultima versione.
-- Tutti i numeri devono essere finiti; unità nei nomi dei campi (`_m`, `_cm`, `_dbm`, `_db`, `_deg`).
-- Scrittura atomica (file temporaneo + rinomina).
-- I risultati di simulazione **non** sono salvati nel progetto (si ricalcolano); i parametri calibrati sì (`calibration` e tabelle).
+- `schema_version` intero, incrementato a ogni cambio incompatibile; ogni salto ha una migrazione testata (`migrate_vN_to_vN+1`, su JSON grezzo, in memoria).
+- Versione più recente di quella supportata → errore con versione trovata/supportata. Versione più vecchia → migrazione in memoria; il salvataggio scrive l'ultima versione. `schema_version` mancante → errore.
+- Migrazione di prova **v0 → v1** (v0 è un layout fittizio pre-release): `title` → `name`, `settings.grid_cm` (cm) → `settings.grid_m` (m), aggiunta di `app_version`. Fixture: `project_v1_old.json` (contiene `schema_version: 0`).
+- Dopo il parsing: `Project::check_integrity` (valori finiti e nei limiti, id unici e minori di `next_id`, aperture su muri esistenti, router su piani esistenti, impostazioni e tabelle valide). Il salvataggio fa lo stesso controllo e **rifiuta** progetti non integri (`serde_json` scrive NaN come `null`).
+- Campi sconosciuti nello stesso `schema_version` sono ignorati.
+- Numeri float: `serde_json` con feature `float_roundtrip` (round-trip esatto, test E15).
+- Scrittura atomica: file temporaneo `.<nome>.<pid>.tmp` nella stessa cartella, `sync_all`, rinomina; in caso di errore il temporaneo è rimosso e il file precedente resta intatto.
+- I risultati di simulazione **non** sono salvati nel progetto (si ricalcolano); i parametri calibrati sì (tabelle e, da it-12, `calibration`).
 
 ### 4. Tabella di throughput (parte di `tables.throughput`)
 
@@ -166,7 +191,9 @@ Non applicabile. I formati sono descritti nella sezione "Interfacce dati locali"
 
 ### Problemi riscontrati
 
-- Sviluppo non iniziato. Annotare qui eventuali incompatibilità di formato o migrazioni difficili incontrate.
+- it-03: il parser float di default di `serde_json` può sbagliare di 1 ULP (E15 ha trovato `-224.52112851929363` → `...365`): attivata la feature `float_roundtrip`.
+- it-03: `serde_json` serializza NaN/∞ come `null` senza errore: il salvataggio controlla l'integrità prima di scrivere.
+- Da annotare qui eventuali altre incompatibilità di formato o migrazioni difficili.
 
 ### Dati di prova per sviluppo offline
 
@@ -174,7 +201,7 @@ I file di prova si trovano in `src/wavemap-sim/tests/fixtures/` e `src/wavemap-c
 - `apartment_2br.wmap.json`: appartamento di riferimento a un piano (10 m × 8 m, muri esterni in mattone 30 cm, interni in cartongesso 10 cm, 3 stanze, 1 router, una porta);
 - `townhouse_2floor.wmap.json`: due piani con solaio in cemento armato e router al piano terra;
 - `measurements_valid.csv`, `measurements_invalid.csv`;
-- `routers_valid.json`, `routers_invalid.json`;
-- `project_v1_old.json` (migrazione) e `project_future.json` (versione più recente);
+- `routers_valid.json`, `routers_invalid.json` (it-03, in `src/wavemap-core/tests/fixtures/`);
+- `project_v1_old.json` (migrazione da schema 0) e `project_future.json` (schema 99), stesso percorso (it-03);
 - golden: `apartment_2br.golden.json`, `townhouse_2floor.golden.json` (valori sulle sonde, tolleranza ±0.5 dB).
 Struttura identica ai file reali.

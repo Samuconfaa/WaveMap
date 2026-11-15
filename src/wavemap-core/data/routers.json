@@ -1,0 +1,55 @@
+{
+  "db_version": 1,
+  "routers": [
+    {
+      "id": "generic-wifi4-2x2",
+      "vendor": "Generic",
+      "model": "Generic Wi-Fi 4 (802.11n) 2x2",
+      "standard": "n",
+      "antennas": 2,
+      "tx_power_dbm": { "ghz_2_4": 20.0, "ghz_5": 20.0 },
+      "antenna_gain_dbi": 3.0,
+      "channel_width_mhz": { "ghz_2_4": 40, "ghz_5": 40 }
+    },
+    {
+      "id": "generic-wifi5-3x3",
+      "vendor": "Generic",
+      "model": "Generic Wi-Fi 5 (802.11ac) 3x3",
+      "standard": "ac",
+      "antennas": 3,
+      "tx_power_dbm": { "ghz_2_4": 20.0, "ghz_5": 23.0 },
+      "antenna_gain_dbi": 3.0,
+      "channel_width_mhz": { "ghz_2_4": 40, "ghz_5": 80 }
+    },
+    {
+      "id": "generic-wifi6-4x4",
+      "vendor": "Generic",
+      "model": "Generic Wi-Fi 6 (802.11ax) 4x4",
+      "standard": "ax",
+      "antennas": 4,
+      "tx_power_dbm": { "ghz_2_4": 20.0, "ghz_5": 23.0 },
+      "antenna_gain_dbi": 3.0,
+      "channel_width_mhz": { "ghz_2_4": 40, "ghz_5": 160 }
+    },
+    {
+      "id": "generic-wifi6-2x2",
+      "vendor": "Generic",
+      "model": "Generic Wi-Fi 6 (802.11ax) 2x2",
+      "standard": "ax",
+      "antennas": 2,
+      "tx_power_dbm": { "ghz_2_4": 20.0, "ghz_5": 23.0 },
+      "antenna_gain_dbi": 3.0,
+      "channel_width_mhz": { "ghz_2_4": 40, "ghz_5": 80 }
+    },
+    {
+      "id": "generic-wifi7-4x4",
+      "vendor": "Generic",
+      "model": "Generic Wi-Fi 7 (802.11be) 4x4",
+      "standard": "be",
+      "antennas": 4,
+      "tx_power_dbm": { "ghz_2_4": 20.0, "ghz_5": 23.0 },
+      "antenna_gain_dbi": 4.0,
+      "channel_width_mhz": { "ghz_2_4": 40, "ghz_5": 160 }
+    }
+  ]
+}

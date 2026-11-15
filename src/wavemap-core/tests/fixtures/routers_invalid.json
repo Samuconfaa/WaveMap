@@ -1,0 +1,96 @@
+{
+  "db_version": 1,
+  "routers": [
+    {
+      "id": "ok-1",
+      "vendor": "Test",
+      "model": "Model ok-1",
+      "standard": "ax",
+      "antennas": 4,
+      "tx_power_dbm": {
+        "ghz_2_4": 20.0,
+        "ghz_5": 23.0
+      },
+      "antenna_gain_dbi": 3.0
+    },
+    {
+      "id": "bad-tx0",
+      "vendor": "Test",
+      "model": "Model bad-tx0",
+      "standard": "ax",
+      "antennas": 4,
+      "tx_power_dbm": {
+        "ghz_2_4": 0.0,
+        "ghz_5": 23.0
+      },
+      "antenna_gain_dbi": 3.0
+    },
+    {
+      "id": "bad-nostd",
+      "vendor": "Test",
+      "model": "Model bad-nostd",
+      "antennas": 4,
+      "tx_power_dbm": {
+        "ghz_2_4": 20.0,
+        "ghz_5": 23.0
+      },
+      "antenna_gain_dbi": 3.0
+    },
+    {
+      "id": "bad-notx",
+      "vendor": "Test",
+      "model": "Model bad-notx",
+      "standard": "ax",
+      "antennas": 4,
+      "antenna_gain_dbi": 3.0
+    },
+    {
+      "id": "ok-1",
+      "vendor": "Test",
+      "model": "Model ok-1",
+      "standard": "ax",
+      "antennas": 4,
+      "tx_power_dbm": {
+        "ghz_2_4": 20.0,
+        "ghz_5": 23.0
+      },
+      "antenna_gain_dbi": 3.0
+    },
+    {
+      "id": "bad-ant",
+      "vendor": "Test",
+      "model": "Model bad-ant",
+      "standard": "ax",
+      "antennas": 0,
+      "tx_power_dbm": {
+        "ghz_2_4": 20.0,
+        "ghz_5": 23.0
+      },
+      "antenna_gain_dbi": 3.0
+    },
+    {
+      "id": "bad-std",
+      "vendor": "Test",
+      "model": "Model bad-std",
+      "standard": "wifi9",
+      "antennas": 4,
+      "tx_power_dbm": {
+        "ghz_2_4": 20.0,
+        "ghz_5": 23.0
+      },
+      "antenna_gain_dbi": 3.0
+    },
+    {
+      "id": "ok-2",
+      "vendor": "Test",
+      "model": "Model ok-2",
+      "standard": "ax",
+      "antennas": 4,
+      "tx_power_dbm": {
+        "ghz_2_4": 20.0,
+        "ghz_5": 23.0
+      },
+      "antenna_gain_dbi": 3.0
+    }
+  ]
+}

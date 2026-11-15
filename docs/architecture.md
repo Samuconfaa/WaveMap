@@ -28,8 +28,9 @@ dipendono solo da `PropagationModel` e dalle tabelle di parametri.
 | `core::materials` | Enum `Material`, tabelle di attenuazione (dB/cm), riflessione (dB), solaio (dB) per banda |
 | `core::settings` | `SimSettings`: griglia, sensibilità, soglia zone morte, ordini di riflessione/diffrazione, budget di tempo |
 | `core::validation` | `validate_floor` / `validate_project` → elenco di `Issue` (errore/avviso, posizione, messaggio i18n) |
-| `core::persistence` | Salvataggio atomico, caricamento con `schema_version`, catena di migrazioni |
-| `core::router_db` | DB incorporato (sola lettura) + DB utente; validazione voci |
+| `core::persistence` | `save_project`/`load_project`: JSON `schema_version`, DTO congelati (`schema_v1`), catena di migrazioni (`migrate`), scrittura atomica, limite 50 MB, controllo di integrità (`Project::check_integrity`) |
+| `core::router_db` | `RouterCatalog`: DB incorporato (sola lettura, `data/routers.json`) + DB utente nella cartella di configurazione; voci non valide scartate con avviso |
+| `core::preferences` | Preferenze dell'app (lingua, modalità avanzata) nella cartella di configurazione |
 | `core::measurements` | Parsing e validazione del CSV di calibrazione |
 | `sim::scene` | Compila un piano in `Scene`: segmenti con materiale/spessore, aperture, spigoli (wedge), griglia uniforme di accelerazione |
 | `sim::pathloss`, `walls`, `interfloor` | Perdita di propagazione, perdita nei muri (dB/cm × obliquità), perdita per solaio |
@@ -230,14 +231,14 @@ migrazione ha un test con un file fixture. Formati dettagliati in `docs/api-note
 | Crate | Motivo | Alternative scartate |
 |---|---|---|
 | `eframe`/`egui` | GUI richiesta dal progetto; multipiattaforma; modalità immediata adatta a canvas 2D. Feature attive (it-01): `default_fonts`, `glow`, `wayland`, `x11` (backend glow, niente `wgpu`: meno dipendenze) | — |
-| `serde`, `serde_json` | Formati JSON versionati | Formati binari (non leggibili/diffabili) |
+| `serde`, `serde_json` | Formati JSON versionati. Feature `float_roundtrip` obbligatoria (it-03): senza, il parser di default può sbagliare di 1 ULP e il round-trip non è identico (trovato da E15) | Formati binari (non leggibili/diffabili) |
 | `csv` | Parsing robusto del CSV di misure | Parser manuale (fragile) |
 | `png` | Scrittura PNG minimale | `image` (più pesante, non serve) |
 | `rfd` | Dialoghi file nativi | Dialoghi egui custom |
 | `rayon` | Parallelismo data-parallel semplice | Thread manuali |
 | `thiserror`, `anyhow` | Errori tipizzati / ai confini | Enum scritti a mano |
 | `glam` | Vettori 2D/3D `f64` leggeri, nessuna numerica pesante | `nalgebra` (più pesante), `geo` (dipendenza grande, non serve) |
-| `directories` | Percorso corretto della cartella di configurazione su 3 OS (**aggiunta rispetto all'elenco iniziale; da confermare in it-03**) | Percorso hardcoded o variabili d'ambiente (non portabile) |
+| `directories` | Percorso corretto della cartella di configurazione su 3 OS (aggiunta rispetto all'elenco iniziale; **confermata in it-03**: usata per DB router utente e preferenze, versione 6) | Percorso hardcoded o variabili d'ambiente (non portabile) |
 | `proptest` (dev) | Test property-based per geometria e parser | Test casuali ad hoc |
 
 Nessuna crate di ottimizzazione: Nelder-Mead è implementato in proprio (pochi parametri, nessuna dipendenza,
@@ -263,6 +264,9 @@ implementazione originale). Nessun codice copyleft.
 | D14 | Estensione della griglia = bounding box dei muri + 1 m | Mostra anche un margine esterno |
 | D15 | `Room` = nome + punto seme; la geometria è sempre derivata (`core::rooms`) | Attua D13. Limite noto: un gruppo di muri isolato dentro una stanza (isola) non viene sottratto all'area della stanza |
 | D16 | Router "dentro un muro" se distanza dalla mediana < spessore/2; "fuori pianta" se fuori dal riquadro dei muri del piano; stanza degenere se area < 0,25 m² o ciclo di muri collineari | Soglie della validazione (it-02), costanti in `core::validation` |
+| D17 | File di progetto = DTO `schema_v1` separati dai tipi di dominio, tabelle come mappe per nome di materiale, enum `snake_case` | Il formato su disco non cambia se si rinominano campi del dominio; ordine interno delle tabelle non esposto |
+| D18 | Caricamento = dimensione → parse → migrazione in memoria → DTO → dominio → `check_integrity`; salvataggio rifiuta progetti non integri | `serde_json` scrive NaN come `null` senza errore: va bloccato prima |
+| D19 | DB router: voce = `RouterEntry` (guadagno unico, larghezze di canale opzionali con default 40/160 MHz, pattern omni); il progetto conserva `RouterSpec` completo; DB utente non sovrascrive id incorporati; se il DB utente è illeggibile non viene mai riscritto | Evita perdita dati dell'utente; l'app parte comunque con i router incorporati |
 
 ## Sicurezza e robustezza
 

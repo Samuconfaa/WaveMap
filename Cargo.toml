@@ -14,7 +14,8 @@ wavemap-core = { path = "src/wavemap-core" }
 wavemap-sim = { path = "src/wavemap-sim" }
 eframe = { version = "0.37", default-features = false, features = ["default_fonts", "glow", "wayland", "x11"] }
 serde = { version = "1", features = ["derive"] }
-serde_json = "1"
+serde_json = { version = "1", features = ["float_roundtrip"] }
+directories = "6"
 thiserror = "2"
 glam = { version = "0.34", features = ["serde"] }
 proptest = "1"

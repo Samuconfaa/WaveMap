@@ -155,6 +155,32 @@ Congelare i nomi dei campi prima dello schema JSON di it-03.
 
 ---
 
+## Prompt 04 (it-03)
+
+### Contesto
+Persistenza del progetto e database router.
+
+### Prompt
+```
+procedi con la it 3
+```
+
+### Output utile
+Schema JSON v1 (DTO separati), migrazione di prova v0→v1, scrittura atomica, controllo di integrità, DB router incorporato + utente, preferenze, test T41-T45, T47-T50, E06, E15, E18.
+
+### Decisioni prese dall'AI (da rivedere)
+- DTO separati dal dominio invece di derivare serde sui tipi di dominio: più codice, ma il formato su disco non dipende dai nomi interni (D17).
+- Tabelle come mappe per nome di materiale (non array indicizzati) e tutti e 5 i materiali obbligatori.
+- Voce del DB router = `RouterEntry` con guadagno unico e larghezze di canale opzionali (default 40/160 MHz); il progetto conserva comunque il `RouterSpec` completo. La bozza di `api-notes.md` è stata adeguata ai tipi reali (sensibilità unica, id numerici).
+- DB utente illeggibile: l'app parte lo stesso ma non lo riscrive mai (rifiuta aggiunte/rimozioni).
+- `preferences.rs` aggiunto anche se non nell'elenco file (lo scope lo cita).
+- v0 fittizia: `title`→`name`, `grid_cm`→`grid_m`, `app_version` aggiunto.
+
+### Motivazione
+Evitare perdita di dati utente e silenzi: ogni errore di file ha un messaggio e una chiave i18n; il test E15 ha confermato che il round-trip esatto dei float richiede `float_roundtrip`.
+
+---
+
 ## Osservazioni finali
 
 Compilare al termine del progetto, riflettendo su:

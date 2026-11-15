@@ -1,0 +1,7 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc 5f603348f4c2d11cf1cabbb6b2de0d1aaeb825c498ea6058fa11b12909b643d3 # shrinks to walls = [(DVec2(0.0, -224.52112851929365), DVec2(0.0, 0.0), Drywall, 0.1)], grid = 0.05, att = 0.0, elev = 0.0, with_router = false
