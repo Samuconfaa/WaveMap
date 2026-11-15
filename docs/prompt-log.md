@@ -135,6 +135,26 @@ Chiude R6 per quanto riguarda crates.io; lascia aperto solo il rischio di confus
 
 ---
 
+## Prompt 03 (it-02)
+
+```text
+procedi con la it 2
+```
+
+### Output utile
+Modello di dominio, tabelle, `SimSettings`, geometria 2D, rilevamento stanze, validazione con `Issue` (tipo, severità, posizione, chiave i18n), pianta `apartment_2br` come fixture, test T01-T09, T13, E10, E16.
+
+### Decisioni prese dall'AI (da rivedere)
+- T03 ("ciclo degenere collineare"): i cicli collineari non formano facce nel grafo; sono rilevati a parte (`degenerate_cycles`) e, in più, una stanza con area < 0,25 m² è errore. La soglia 0,25 m² è una scelta, non dalla specifica.
+- `add_wall` rifiuta spessore ≤ 0 o coordinate non finite (E10) ma accetta muri di lunghezza zero, così la UI potrà mostrarli e la validazione li segnala (T01).
+- "Nessun router sul piano": implementato come errore solo se il progetto non ha alcun router (un avviso per piano sarebbe rumore nei progetti multi-piano).
+- Default aggiunti: sensibilità −90 dBm, soglia zone morte −75 dBm (spec F4.3), potenza TX 20 dBm e guadagno 3 dBi per il router generico.
+
+### Motivazione
+Congelare i nomi dei campi prima dello schema JSON di it-03.
+
+---
+
 ## Osservazioni finali
 
 Compilare al termine del progetto, riflettendo su:

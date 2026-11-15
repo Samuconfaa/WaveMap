@@ -22,7 +22,9 @@ dipendono solo da `PropagationModel` e dalle tabelle di parametri.
 | Componente | Responsabilità |
 |---|---|
 | `core::model` | `Project`, `Floor`, `Wall`, `Opening`, `Room`, `RouterInstance`, `RouterSpec` |
-| `core::geometry` | Predicati 2D (intersezione, distanza punto-segmento, orientamento), rilevamento cicli chiusi (stanze) con tolleranza 1 cm |
+| `core::geometry` | Predicati 2D (intersezione, distanza punto-segmento, orientamento, area/contenimento poligoni), tolleranza 1 cm |
+| `core::rooms` | Rilevamento stanze: grafo planare dei muri (nodi unificati entro 1 cm, T-junction e incroci come nodi), potatura dei rami liberi, attraversamento delle facce; cicli collineari degeneri |
+| `core::fixtures` | Piante di riferimento costruite da codice (`apartment_2br`) per i test di tutte le crate |
 | `core::materials` | Enum `Material`, tabelle di attenuazione (dB/cm), riflessione (dB), solaio (dB) per banda |
 | `core::settings` | `SimSettings`: griglia, sensibilità, soglia zone morte, ordini di riflessione/diffrazione, budget di tempo |
 | `core::validation` | `validate_floor` / `validate_project` → elenco di `Issue` (errore/avviso, posizione, messaggio i18n) |
@@ -259,6 +261,8 @@ implementazione originale). Nessun codice copyleft.
 | D12 | Degradazione automatica con avviso | Requisito di budget di 60 s senza bloccare l'utente |
 | D13 | Rooms derivate da cicli chiusi di muri | Evita doppia fonte di verità tra muri e stanze |
 | D14 | Estensione della griglia = bounding box dei muri + 1 m | Mostra anche un margine esterno |
+| D15 | `Room` = nome + punto seme; la geometria è sempre derivata (`core::rooms`) | Attua D13. Limite noto: un gruppo di muri isolato dentro una stanza (isola) non viene sottratto all'area della stanza |
+| D16 | Router "dentro un muro" se distanza dalla mediana < spessore/2; "fuori pianta" se fuori dal riquadro dei muri del piano; stanza degenere se area < 0,25 m² o ciclo di muri collineari | Soglie della validazione (it-02), costanti in `core::validation` |
 
 ## Sicurezza e robustezza
 

@@ -1,6 +1,6 @@
-//! Base error type of `wavemap-core`.
+//! Error types of `wavemap-core`.
 //!
-//! Domain-specific enums (`ValidationError`, `PersistError`, `CsvError`) arrive in later iterations.
+//! Persistence and CSV error enums arrive in later iterations.
 
 use thiserror::Error;
 
@@ -15,6 +15,56 @@ pub enum CoreError {
         /// Human-readable reason.
         reason: String,
     },
+    /// A parameter failed validation (see [`ValidationError`]).
+    #[error(transparent)]
+    Validation(#[from] ValidationError),
+    /// An entity referenced by id does not exist in the project.
+    #[error("{kind} with id {id} not found")]
+    NotFound {
+        /// Entity kind (`floor`, `wall`, ...).
+        kind: &'static str,
+        /// Raw id value.
+        id: u64,
+    },
+}
+
+/// A physical or configuration parameter is not acceptable.
+#[derive(Debug, Error, PartialEq, Clone)]
+pub enum ValidationError {
+    /// NaN or infinite value.
+    #[error("`{name}` must be a finite number")]
+    NotFinite {
+        /// Parameter name (with unit suffix).
+        name: String,
+    },
+    /// Value outside the allowed closed interval.
+    #[error("`{name}` = {value} is outside the valid range [{min}, {max}]")]
+    OutOfRange {
+        /// Parameter name (with unit suffix).
+        name: String,
+        /// Offending value.
+        value: f64,
+        /// Lower bound (inclusive).
+        min: f64,
+        /// Upper bound (inclusive).
+        max: f64,
+    },
+}
+
+/// Checks that `value` is finite and within `[min, max]`.
+pub fn check_range(name: &str, value: f64, min: f64, max: f64) -> Result<(), ValidationError> {
+    if !value.is_finite() {
+        return Err(ValidationError::NotFinite { name: name.into() });
+    }
+    if value < min || value > max {
+        return Err(ValidationError::OutOfRange {
+            name: name.into(),
+            value,
+            min,
+            max,
+        });
+    }
+    Ok(())
 }
 
 #[cfg(test)]
@@ -31,5 +81,18 @@ mod tests {
             err.to_string(),
             "invalid value for `thickness_cm`: must be positive"
         );
+    }
+
+    #[test]
+    fn check_range_rejects_nan_and_out_of_range() {
+        assert!(check_range("x_db", 1.0, 0.0, 2.0).is_ok());
+        assert!(matches!(
+            check_range("x_db", f64::NAN, 0.0, 2.0),
+            Err(ValidationError::NotFinite { .. })
+        ));
+        assert!(matches!(
+            check_range("x_db", -0.1, 0.0, 2.0),
+            Err(ValidationError::OutOfRange { .. })
+        ));
     }
 }
