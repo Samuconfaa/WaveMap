@@ -1,0 +1,124 @@
+# Matrice di test
+
+## Obiettivo
+
+Documentare le verifiche eseguite sul progetto in modo sistematico. Ogni test ha un identificativo,
+un'area, una descrizione, l'iterazione in cui viene implementato ed eseguito, e un esito.
+
+Legenda esiti: ⬜ da eseguire · ✅ passato · ❌ fallito. Tipo: **A** automatico (`cargo test`), **P** prestazione
+(`#[ignore]`, release), **M** manuale.
+
+Valori analitici di riferimento (default: 2.45 GHz / 5.50 GHz, `n = 2`, TX 20 dBm, guadagno 3 dBi, `G_rx = 0 dBi`):
+- 2.4 GHz a 5 m in vista libera: **−31.2 dBm** (±0.1 dB).
+- 5 GHz a 5 m in vista libera: **−38.3 dBm** (±0.1 dB).
+
+## Test funzionali
+
+| ID | Area | Caso di test | Passi | Risultato atteso | Tipo | Iter. | Esito | Note |
+|---|---|---|---|---|---|---|---|---|
+| T01 | Validazione | Muro di lunghezza zero | Creare un muro con estremi coincidenti | Errore "muro di lunghezza zero" con posizione | A | 02 | ⬜ | |
+| T02 | Validazione | Estremità libera (stanza non chiusa) | Quattro muri con un'estremità non collegata | Avviso con posizione; stanza non rilevata | A | 02 | ⬜ | EC-01 |
+| T03 | Validazione | Stanza di area zero | Ciclo di muri degenere (collineari) | Errore "stanza di dimensione zero" | A | 02 | ⬜ | |
+| T04 | Validazione | Router fuori dalla pianta | Router fuori dal riquadro dei muri | Errore bloccante con ID del router | A | 02 | ⬜ | EC-02 |
+| T05 | Validazione | Router dentro un muro | Router a distanza < spessore/2 dalla mediana | Errore bloccante | A | 02 | ⬜ | EC-02 |
+| T06 | Validazione | Muri duplicati o sovrapposti | Due muri identici | Avviso e proposta di unione | A | 02 | ⬜ | EC-09 |
+| T07 | Validazione | Apertura più larga del muro | Porta 2 m su muro di 1 m | Errore | A | 02 | ⬜ | EC-10 |
+| T08 | Validazione | Piano valido | Pianta di riferimento | Nessun errore, nessun avviso | A | 02 | ⬜ | |
+| T09 | Materiali | Tabella completa | Controllare 5 materiali × 2 bande | Nessun valore mancante, tutti finiti e ≥ 0 | A | 02 | ⬜ | |
+| T10 | Materiali | Perdita = dB/cm × spessore / cosθ | Muro 10 cm, 0.30 dB/cm, incidenza normale | 3.0 dB | A | 06 | ⬜ | |
+| T11 | Materiali | Limite di obliquità | Raggio radente (cosθ → 0) | Fattore limitato a 5 (cos min 0.2) | A | 06 | ⬜ | |
+| T12 | Materiali | Override della tabella | Modificare dB/cm del cartongesso | La simulazione usa il nuovo valore | A | 06 | ⬜ | |
+| T13 | Materiali | Valori non validi | Attenuazione negativa o NaN | Rifiutato con messaggio | A | 02 | ⬜ | EC-12 |
+| T14 | Propagazione | Free-space 2.4 GHz a 5 m | Nessun muro, `n = 2` | −31.2 dBm ±0.1 | A | 06 | ⬜ | |
+| T15 | Propagazione | Free-space 5 GHz a 5 m | Nessun muro, `n = 2` | −38.3 dBm ±0.1 | A | 06 | ⬜ | |
+| T16 | Propagazione | Esponente di perdita | `n = 3` a 10 m | Variazione = 10·(3−2)·log10(10) = 10 dB rispetto a `n = 2` | A | 06 | ⬜ | |
+| T17 | Propagazione | Muro singolo cartongesso | Un muro 10 cm tra router e punto | −3.0 dB rispetto a T14 | A | 06 | ⬜ | |
+| T18 | Propagazione | Immagine speculare | Router e punto davanti a un muro | Punto di riflessione corretto sul segmento | A | 07 | ⬜ | |
+| T19 | Propagazione | Ordine di riflessione | Due pareti parallele | Raggi di ordine 1 e 2 presenti; ordine 3 assente con R = 2 | A | 07 | ⬜ | |
+| T20 | Propagazione | Diffrazione al semipiano | Punto nel confine d'ombra di un'estremità libera | Livello ≈ −6 dB rispetto al libero (±1.5 dB), continuo attraversando il confine | A | 08 | ⬜ | |
+| T21 | Propagazione | Diffrazione multipla | Due spigoli in sequenza | Potenza < caso a una diffrazione e > soglia −110 dBm; presente solo con D ≥ 2 | A | 08 | ⬜ | |
+| T22 | Propagazione | Somma incoerente | Due raggi uguali | +3.0 dB rispetto a un raggio | A | 07 | ⬜ | |
+| T23 | Propagazione | Tetto ai raggi | Scena con molti raggi | Al massimo 64 per cella; sotto −110 dBm scartati | A | 08 | ⬜ | |
+| T24 | Propagazione | Miglior server | Due router sullo stesso piano | Per cella è scelto il massimo e registrato l'indice | A | 06 | ⬜ | |
+| T25 | Propagazione | Tra piani | Router su piano 0, punto su piano 1 | Perdita = solaio + distanza 3D | A | 06 | ⬜ | EC-04 |
+| T26 | Propagazione | Altezza router | Stessa posizione 2D, altezze diverse | Distanza 3D usata in PL | A | 06 | ⬜ | |
+| T27 | Propagazione | Determinismo | Stessa simulazione con 1 e 4 thread | Griglie identiche bit a bit | A | 08 | ⬜ | |
+| T28 | Propagazione | Pattern settoriale | Router con settore 60° | Guadagno ridotto fuori fascio (avanti/indietro) | A | 06 | ⬜ | |
+| T29 | Throughput | Monotonia | Potenza crescente | Mbps non decrescenti | A | 10 | ⬜ | |
+| T30 | Throughput | Sotto soglia | Potenza < soglia effettiva | 0 Mbps | A | 10 | ⬜ | |
+| T31 | Throughput | Lookup per standard/banda/larghezza | n, ac, ax, be a 2.4 e 5 GHz | Valori attesi dalla tabella | A | 10 | ⬜ | |
+| T32 | Throughput | Stream limitati dallo standard | Router n con 8 antenne | Stream = 4 | A | 10 | ⬜ | |
+| T33 | Throughput | Tabella personalizzata | Sostituire la tabella | Usata nel calcolo | A | 10 | ⬜ | |
+| T34 | Throughput | Tabella non valida | Soglie non monotone | Rifiutata con messaggio | A | 10 | ⬜ | EC-12 |
+| T35 | Zone morte | Soglia applicata | Soglia −75 dBm | Celle sotto soglia nella maschera | A | 10 | ⬜ | |
+| T36 | Zone morte | Cambio soglia senza ricalcolo | Cambiare soglia | Maschera aggiornata, simulazione non rieseguita | A | 10 | ⬜ | |
+| T37 | Job | Avanzamento | Avviare simulazione | Progresso monotono fino al 100% | A | 06 | ⬜ | |
+| T38 | Job | Annullamento | Annullare a metà | Termina entro 1 s; hash del progetto invariato | A | 06 | ⬜ | EC-07 |
+| T39 | Job | Degradazione | Piano grande | Livello ridotto scelto e avviso con parametri | A | 09 | ⬜ | EC-03 |
+| T40 | Job | Budget di tempo | Piano di riferimento, release | ≤ 60 s per piano | P | 09 | ⬜ | |
+| T41 | Persistenza | Round-trip | Salva e ricarica | Progetto identico | A | 03 | ⬜ | |
+| T42 | Persistenza | Schema precedente | Caricare fixture v1 con migrazione | Migrato e valido | A | 03 | ⬜ | EC-08 |
+| T43 | Persistenza | Schema più recente | Fixture con versione futura | Errore con versione richiesta/supportata | A | 03 | ⬜ | EC-08 |
+| T44 | Persistenza | JSON corrotto | File troncato | Errore chiaro, nessun crash | A | 03 | ⬜ | |
+| T45 | Persistenza | Salvataggio atomico | Errore simulato in scrittura | File precedente intatto | A | 03 | ⬜ | EC-13 |
+| T46 | Editor | Annulla/ripristina | Sequenza di 20 modifiche | Stati coincidenti in annulla e ripristina; coalescenza dei trascinamenti | A | 04 | ⬜ | |
+| T47 | Router DB | DB incorporato | Caricare all'avvio | Versione letta, voci valide | A | 03 | ⬜ | |
+| T48 | Router DB | Voce con TX zero o mancante | Voce non valida | Scartata con avviso, le altre caricate | A | 03 | ⬜ | EC-06 |
+| T49 | Router DB | Voce personalizzata | Aggiungere e riavviare | Voce presente | A | 03 | ⬜ | |
+| T50 | Router DB | Campi mancanti | Voce senza standard | Rifiutata | A | 03 | ⬜ | EC-06 |
+| T51 | Calibrazione | CSV valido | 20 righe corrette | Tutte accettate | A | 11 | ⬜ | |
+| T52 | Calibrazione | Riga fuori dalla pianta | Coordinate esterne | Riga rifiutata con numero riga e motivo | A | 11 | ⬜ | EC-05 |
+| T53 | Calibrazione | Piano inesistente / incoerente | `floor` non valido | Riga rifiutata | A | 11 | ⬜ | EC-05 |
+| T54 | Calibrazione | Poche misure | < 10 per banda | Avviso, fit non avviato (o ridotto) | A | 11 | ⬜ | |
+| T55 | Calibrazione | Recupero parametri | Misure sintetiche da parametri noti + rumore 2 dB | Parametri recuperati entro tolleranza (±25%) e RMSE ≤ 3 dB | A | 11 | ⬜ | |
+| T56 | Calibrazione | Report residuo | Dopo il fit | RMSE/MAE/bias per addestramento e validazione | A | 11 | ⬜ | |
+| T57 | Calibrazione | Bande miste | Misure 2.4 e 5 | Fit separato per banda | A | 11 | ⬜ | |
+| T58 | Calibrazione | Vincoli di box | Misure estreme | Parametri entro i limiti | A | 11 | ⬜ | |
+| T59 | Visualizzazione | Palette daltonici | Simulare deuteranopia, protanopia, tritanopia | Luminosità monotona e passi distinguibili | A | 10 | ⬜ | |
+| T60 | Export | PNG | Esportare risultato | PNG valido con heatmap e legenda, dimensioni attese | A/M | 10 | ⬜ | |
+| T61 | UI | Disclaimer | Aprire Risultati | Disclaimer 5-10 dB visibile | M | 10 | ⬜ | |
+| T62 | UI | UI non bloccata | Simulare piano grande | Frame < 50 ms, Annulla reattivo | M | 09 | ⬜ | |
+| T63 | UI | Parametri avanzati nascosti | Avvio con default | RF nascosta fino a "Modalità avanzata" | M | 10 | ⬜ | |
+| T64 | i18n | Chiavi IT/EN | Confronto insiemi di chiavi | Stesse chiavi, nessun valore vuoto | A | 12 | ⬜ | |
+| T65 | Portabilità | Smoke test su 3 OS | Build e avvio su Windows/macOS/Linux | Avvio, apertura, simulazione, export | M | 13 | ⬜ | |
+| T66 | Regressione | `apartment_2br` | Simulare con default | Valori sulle sonde entro ±0.5 dB dai golden | A | 12 | ⬜ | |
+| T67 | Regressione | `townhouse_2floor` | Simulare con default | Valori sulle sonde entro ±0.5 dB dai golden | A | 12 | ⬜ | |
+| T68 | Router | Posizionamento | Piazzare, spostare, ruotare | Posizione/orientamento aggiornati, annulla funziona | M | 05 | ⬜ | |
+| T69 | Editor | Disegno e materiali | Disegnare muro, porta, finestra | Oggetti creati con materiale e spessore | M | 04 | ⬜ | |
+| T70 | Editor | Rilevamento stanze | Chiudere un ciclo | Stanza rilevata, rinominabile | A | 04 | ⬜ | |
+
+## Casi limite aggiuntivi
+
+| ID | Caso | Tipo | Esito | Note |
+|---|---|---|---|---|
+| E01 | Piano molto grande (2000 m²) | P | ⬜ | Degradazione con avviso (T39) |
+| E02 | Nessun router sul piano scelto | A | ⬜ | EC-14: messaggio chiaro, nessun job |
+| E03 | Router su piano diverso dal bersaglio | A | ⬜ | T25 |
+| E04 | CSV malformato, vuoto, o con numeri non validi | A | ⬜ | EC-11 |
+| E05 | CSV enorme oltre il limite | A | ⬜ | Rifiutato con messaggio |
+| E06 | Progetto da schema vecchio | A | ⬜ | T42 |
+| E07 | Annullamento durante la simulazione | A | ⬜ | T38 |
+| E08 | Modifica della pianta durante la simulazione | M | ⬜ | Risultati marcati "non aggiornati" |
+| E09 | Router con parametri zero nel DB | A | ⬜ | T48 |
+| E10 | Muro di spessore zero o negativo | A | ⬜ | Rifiutato |
+| E11 | Soglia zone morte fuori intervallo | A | ⬜ | Limitata o rifiutata |
+| E12 | Griglia più fine di 0.05 m | A | ⬜ | Rifiutata (limite memoria/tempo) |
+| E13 | Porta aperta tra due stanze | A | ⬜ | Nessuna attenuazione, diffrazione agli stipiti |
+| E14 | Più router quasi alla stessa potenza | A | ⬜ | Scelta deterministica (indice minore) |
+| E15 | Proprietà (proptest): round-trip JSON | A | ⬜ | |
+| E16 | Proprietà (proptest): geometria (distanza, intersezione) | A | ⬜ | |
+| E17 | Posizione ricevitore su un muro | A | ⬜ | Nessun crash; valore finito |
+| E18 | File di progetto con valori non finiti | A | ⬜ | Rifiutato |
+
+## Bug trovati
+
+| ID bug | Descrizione | Gravità | Iterazione | Stato |
+|---|---|---|---|---|
+| — | Nessun bug registrato (sviluppo non iniziato) | — | — | — |
+
+Usare ID `B01`, `B02`, … con gravità Alta/Media/Bassa e stato Aperto/Risolto.
+
+## Esito complessivo
+
+Sviluppo non iniziato: 70 test funzionali e 18 casi limite pianificati, nessuno eseguito. Compilare al termine
+di ogni iterazione e a fine progetto (it-13) con il numero di test passati su totali e i problemi ancora aperti.

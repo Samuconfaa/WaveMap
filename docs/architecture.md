@@ -1,0 +1,283 @@
+# Architettura del progetto
+
+## Obiettivo
+
+Descrivere l'organizzazione tecnica di WaveMap RF, il modello fisico, i pattern adottati e il flusso dei
+dati. Il documento è la fonte di verità per le scelte tecniche: ogni cambio di modello o di
+dipendenze va riportato qui.
+
+## Pattern architetturale
+
+Architettura a **tre strati** con dipendenze in un solo verso (`app → sim → core`):
+
+- `wavemap-core`: dominio e I/O. Nessuna dipendenza da UI o da rayon. Contiene il modello dati, la geometria, la validazione, la persistenza e il database router.
+- `wavemap-sim`: motore di simulazione. Espone il trait `PropagationModel`; l'implementazione di default è `RayTracing2D`. Contiene throughput, zone morte, job (progresso e cancellazione), degradazione e calibrazione.
+- `wavemap-app`: GUI egui/eframe in modalità immediata. Mantiene `AppState` (progetto, storico, risultati, preferenze) e orchestra i job. **Nessuna logica di dominio nella UI.**
+
+La sostituibilità del modello (obiettivo secondario) è garantita dal trait: la UI e la calibrazione
+dipendono solo da `PropagationModel` e dalle tabelle di parametri.
+
+## Componenti principali
+
+| Componente | Responsabilità |
+|---|---|
+| `core::model` | `Project`, `Floor`, `Wall`, `Opening`, `Room`, `RouterInstance`, `RouterSpec` |
+| `core::geometry` | Predicati 2D (intersezione, distanza punto-segmento, orientamento), rilevamento cicli chiusi (stanze) con tolleranza 1 cm |
+| `core::materials` | Enum `Material`, tabelle di attenuazione (dB/cm), riflessione (dB), solaio (dB) per banda |
+| `core::settings` | `SimSettings`: griglia, sensibilità, soglia zone morte, ordini di riflessione/diffrazione, budget di tempo |
+| `core::validation` | `validate_floor` / `validate_project` → elenco di `Issue` (errore/avviso, posizione, messaggio i18n) |
+| `core::persistence` | Salvataggio atomico, caricamento con `schema_version`, catena di migrazioni |
+| `core::router_db` | DB incorporato (sola lettura) + DB utente; validazione voci |
+| `core::measurements` | Parsing e validazione del CSV di calibrazione |
+| `sim::scene` | Compila un piano in `Scene`: segmenti con materiale/spessore, aperture, spigoli (wedge), griglia uniforme di accelerazione |
+| `sim::pathloss`, `walls`, `interfloor` | Perdita di propagazione, perdita nei muri (dB/cm × obliquità), perdita per solaio |
+| `sim::reflections`, `diffraction`, `combine` | Metodo delle immagini, UTD, somma incoerente di potenza e tetto ai raggi |
+| `sim::throughput`, `deadzone` | Mapping potenza → Mbps (tabella), maschera zone morte |
+| `sim::job`, `degrade` | `JobControl` (cancellazione, progresso), stima del costo e scala di degradazione |
+| `sim::calibration` | Obiettivo, Nelder-Mead, report residuo |
+| `app::state`, `jobs` | Stato, storico a snapshot, thread di lavoro e canali |
+| `app::ui::*` | Canvas, strumenti, pannelli, colormap, legenda |
+| `app::export` | PNG (screenshot egui con ritaglio; export CPU di riserva) e JSON |
+| `app::i18n` | Tabelle IT/EN in JSON, funzione `t(key)` |
+
+## Interfaccia del motore (bozza)
+
+```rust
+pub trait PropagationModel: Send + Sync {
+    /// Simula un piano per una banda. Non modifica nulla; scrive solo nel risultato.
+    fn simulate_floor(&self, scene: &Scene, req: &SimRequest, ctl: &JobControl)
+        -> Result<FloorResult, SimError>;
+    /// Potenza in un singolo punto (usata dalla calibrazione e dai test).
+    fn received_power_dbm(&self, scene: &Scene, req: &SimRequest, rx: RxPoint) -> f64;
+}
+```
+
+`SimRequest` contiene: snapshot dei router, banda, tabelle (attenuazione, riflessione, solaio),
+esponente `n`, livello di qualità (ordini, risoluzione), sensibilità. La `Scene` **non dipende dalle
+tabelle**: i muri conservano l'identificatore del materiale, così la calibrazione ricalcola i valori senza
+ricompilare la scena.
+
+## Navigazione (UI)
+
+Finestra singola. Barra dei menu (File, Modifica, Vista, Aiuto), selettore di modalità (Piano / Router /
+Risultati / Calibrazione), selettore di piano e di banda sempre visibili. Il canvas centrale mantiene pan e
+zoom tra le modalità. Pannello laterale sinistro: strumenti/proprietà. Pannello destro: validazione,
+risultati, legenda. Barra di stato: progresso, avvisi, livello di degradazione. Interruttore globale
+"Modalità avanzata" per i parametri RF.
+
+## Flusso dati tipico (simulazione)
+
+```mermaid
+sequenceDiagram
+    participant U as Utente
+    participant UI as UI (egui)
+    participant ST as AppState
+    participant JM as JobManager
+    participant W as Worker (thread + rayon pool)
+    participant SIM as PropagationModel
+
+    U->>UI: Clic su "Simula"
+    UI->>ST: richiedi simulazione(piano, banda)
+    ST->>ST: validate_project() (errori → stop, mostra pannello)
+    ST->>JM: start(Arc<Snapshot>, SimRequest)
+    JM->>W: spawn
+    W->>SIM: compile Scene + stima costo (degrade)
+    SIM-->>JM: livello scelto (+ avviso se degradato)
+    W->>SIM: simulate_floor(scene, req, ctl)
+    loop per riga di celle
+        SIM->>SIM: calcolo raggi, somma potenza
+        SIM-->>JM: progresso (AtomicU64)
+        SIM->>SIM: controllo ctl.is_cancelled()
+    end
+    SIM-->>W: FloorResult (buffer separato)
+    W-->>JM: Done(result) | Cancelled | Failed(err)
+    JM-->>ST: commit risultato (solo se Done)
+    ST-->>UI: repaint
+    UI-->>U: heatmap, throughput, zone morte
+```
+
+## Stato della simulazione nella UI
+
+`SimState`: `Idle`, `Validating`, `Estimating`, `Running { progress, level }`, `Cancelling`,
+`Done { stale: bool }`, `Cancelled`, `Failed(msg)`.
+
+- Il progetto è passato al worker come **snapshot immutabile** (`Arc`). L'utente può continuare a modificare la pianta; i risultati vengono marcati `stale` (hash del progetto diverso) e la UI mostra un avviso.
+- Annullamento: `AtomicBool` controllato a ogni riga di celle; il risultato parziale è scartato. Il progetto non è mai toccato dal worker.
+- Frame budget: la UI richiede repaint a intervalli (≈ 10 Hz) durante la simulazione; il thread pool di rayon usa `n_cores − 1` thread (minimo 1) per lasciare spazio al thread UI.
+
+## Modello fisico
+
+> **Accuratezza.** Il modello è un'approssimazione. L'errore atteso prima della calibrazione è di
+> 5-10 dB. Tutte le semplificazioni sotto sono volute e vanno mantenute allineate al disclaimer mostrato in UI.
+
+### Geometria e unità
+Coordinate in metri, asse Y verso l'alto nel modello (la UI lo capovolge). Ricevitore a 1.0 m (configurabile)
+e router all'altezza indicata; la distanza usata nelle formule è **3D** (differenza di quota inclusa), mentre le
+intersezioni con i muri sono calcolate in 2D.
+
+### Perdita di propagazione
+`PL(d) = PL(d0) + 10·n·log10(d/d0)` con `d0 = 1 m`, `PL(d0) = FSPL(1 m, f)` e `n` esponente per banda
+(default 2.0, calibrabile, intervallo 1.5-4.0). Frequenze di banda: 2.45 GHz e 5.50 GHz (configurabili).
+`FSPL(1 m)` ≈ 40.2 dB a 2.45 GHz e ≈ 47.3 dB a 5.50 GHz.
+
+### Potenza ricevuta
+`P_rx = P_tx + G_tx(θ) + G_rx − PL − Σ L_muri − L_solai` con `G_rx = 0 dBi` (client generico, configurabile).
+Esempio di verifica (T14): TX 20 dBm, G 3 dBi, 5 m, 2.45 GHz, `n = 2`: `P_rx ≈ −31.2 dBm`.
+
+### Perdita nei muri
+Per ogni attraversamento di un muro: `L = a[materiale, banda] · spessore_cm / max(|cos θ|, 0.2)`, dove `θ`
+è l'angolo tra il raggio e la normale del muro (l'obliquità allunga il percorso nel materiale; il limite
+0.2 evita valori irrealistici ai raggi radenti). Se l'attraversamento cade in un'**apertura**, si usa il materiale
+e lo spessore dell'apertura; una **porta aperta** non attenua (il muro è spezzato in due segmenti con
+estremità libere, che diventano spigoli per la diffrazione).
+
+Valori di default (indicativi, da validare con la calibrazione; riferimento di consultazione: ITU-R P.2040):
+
+| Materiale | Spessore default | dB/cm 2.4 GHz | dB/cm 5 GHz | Riflessione (dB) | Solaio (dB, 2.4 / 5) |
+|---|---|---|---|---|---|
+| Cartongesso | 10 cm | 0.30 | 0.40 | 10 | 4 / 6 |
+| Mattone | 12 cm | 0.70 | 1.00 | 8 | 12 / 16 |
+| Cemento armato | 20 cm | 1.00 | 1.40 | 6 | 18 / 24 |
+| Vetro | 1 cm | 3.00 | 4.00 | 8 | 8 / 12 |
+| Legno | 4 cm | 0.40 | 0.60 | 10 | 6 / 9 |
+
+### Riflessioni (metodo delle immagini)
+Fino a ordine `R` (default 2). Per ogni router si generano le immagini speculari rispetto ai segmenti; per
+ogni ricevitore si valida il percorso controllando che i punti di riflessione cadano sul segmento. Ogni
+riflessione applica la perdita di riflessione del materiale (tabella). Le tratte attraversano altri muri
+con la perdita di trasmissione normale. Riflessioni sulle aperture non sono modellate (si usa il muro).
+
+### Diffrazione (UTD con diffrazione multipla)
+Gli spigoli sono gli estremi dei segmenti (wedge). Un'estremità libera è un semipiano (`n = 2`); uno spigolo
+condiviso tra due muri usa l'angolo di cuneo reale. Il contributo diffratto usa il coefficiente di diffrazione di
+Kouyoumjian-Pathak con funzione di transizione `F(X)` (approssimata con formula chiusa a tratti) e il fattore
+di divergenza dell'onda sferica; è applicata la perdita di trasmissione dei muri attraversati dalle tratte.
+Percorsi con fino a `D` diffrazioni in sequenza (default 2, configurabile 0-3), cercati sul grafo di visibilità
+router → spigoli → ricevitore. Semplificazioni dichiarate: le facce del cuneo sono trattate come perfettamente
+conduttrici per `D`; i muri hanno spessore trascurabile ai fini della diffrazione (si diffrange sulla linea
+mediana); polarizzazione mediata; **nessun percorso misto** riflessione+diffrazione in v1.
+
+### Combinazione dei raggi
+Somma **incoerente** delle potenze in mW (in `f64`), nessun fading veloce. Si scartano i raggi sotto −110 dBm e si
+tengono al massimo i 64 più forti per cella. L'ordine di somma è fisso (per tipo e per indice) per garantire il
+determinismo.
+
+### Più router e più piani
+- **Miglior server**: per cella si prende il router con la potenza maggiore e si registra l'indice del router.
+- **Tra piani**: per un ricevitore su un piano diverso dal router, la sorgente viene proiettata sul piano del ricevitore e i raggi 2D usano i muri del piano del ricevitore. Si aggiunge `L_solai = Σ (perdita del solaio attraversato)` (materiale del solaio per piano, per banda) e si usa la distanza 3D. È un'approssimazione grossolana (errore maggiore del caso stesso piano).
+
+### Throughput
+`Mbps = streams × rate_per_stream(standard, larghezza, MCS) × efficienza_MAC` con MCS scelto dalla tabella di
+soglie di RSSI. Default (scelta dell'utente): larghezza **40 MHz a 2.4 GHz** e **160 MHz a 5 GHz**; `streams` = antenne del
+router, limitato dal massimo dello standard (n: 4, ac: 8, ax: 8, be: 16). Regole di coerenza: la larghezza effettiva è
+`min(configurata, massimo dello standard/banda)`; a 2.4 GHz uno standard `ac` si comporta come `n`; le soglie di RSSI per MCS
+si scalano di `+10·log10(larghezza/20 MHz)` dB; la soglia effettiva di connessione è
+`max(sensibilità configurata, soglia MCS0 alla larghezza)`. Sotto soglia il throughput è 0. La stima è
+**ottimistica** (massimo teorico per client generico) e la UI lo dice. Tabella completa in `docs/api-notes.md`.
+
+### Calibrazione
+Per banda: parametri `θ = [n, a_drywall, a_brick, a_concrete, a_glass, a_wood, (L_solaio)]`. Si ottimizzano solo i
+parametri **identificabili** (materiali effettivamente attraversati dalle tratte dirette verso le misure); gli altri restano al default.
+Obiettivo: `RMSE(addestramento) + λ·Σ((θ−θ0)/σ)²` con `σ_n = 0.5`, `σ_a = 50%·θ0`, `λ` default 1.0 normalizzato per `N`. Nelder-Mead
+con vincoli di box (proiezione), 5 partenze deterministiche (default + 4 perturbazioni con seme fisso), massimo 2000 valutazioni.
+Split deterministico 80/20 (mescolamento con seme fisso). Valutazione per punti (`received_power_dbm`) senza simulare la griglia.
+Report: RMSE, MAE, bias, massimo errore assoluto, prima e dopo, su addestramento e validazione.
+
+### Degradazione controllata
+
+Stima del costo con una sonda su 64 celle campione (stessa pool rayon) e scelta del primo livello con tempo previsto ≤ 80% del budget:
+
+| Livello | Riflessioni R | Diffrazioni D | Risoluzione |
+|---|---|---|---|
+| L0 | 2 | 2 | configurata (0.25 m) |
+| L1 | 2 | 1 | configurata |
+| L2 | 1 | 1 | configurata |
+| L3 | 1 | 1 | ×2 |
+| L4 | 1 | 0 | ×2 |
+| L5 | 0 | 0 | ×4 (max 1.0 m) |
+
+Se dopo il 10% di avanzamento la proiezione supera il budget, il job si ferma e riparte al livello successivo (massimo 2 riavvii). Se anche L5
+supera il budget, la simulazione continua con avviso e l'utente può annullare. La risoluzione ridotta si mostra con interpolazione bilineare solo in visualizzazione.
+L'utente è sempre informato del livello usato (barra di stato e pannello risultati).
+
+## Persistenza e formati
+
+| Dato | Tecnologia | Struttura |
+|---|---|---|
+| Progetto | JSON (`.wmap.json`), `schema_version` intero | Piani, muri, aperture, router (con snapshot delle specifiche), impostazioni, tabelle |
+| DB router incorporato | JSON (`include_str!`), `db_version` | Elenco `RouterSpec` |
+| DB router utente | JSON nella cartella di configurazione (`directories`) | Come sopra |
+| Preferenze | JSON nella cartella di configurazione | Lingua, modalità avanzata, ultimo percorso |
+| Misure | CSV `x,y,floor,dbm,band` | Solo input |
+| Export | PNG, JSON | Scritti nel percorso scelto |
+
+Salvataggio atomico: scrittura su file temporaneo nella stessa cartella, `fsync`, rinomina. Caricamento: se `schema_version`
+è minore si applicano le migrazioni in catena; se maggiore si rifiuta con messaggio (versione richiesta/supportata). Ogni
+migrazione ha un test con un file fixture. Formati dettagliati in `docs/api-notes.md`.
+
+## Gestione errori
+
+- Librerie: `thiserror` con enum per dominio (`ValidationError`, `PersistError`, `SimError`, `CsvError`). Niente `unwrap`/`expect` nel codice di libreria.
+- App: `anyhow` solo ai confini; ogni errore diventa un messaggio i18n visibile (toast o pannello), mai solo su stderr.
+- Piani non validi: `validate_project` impedisce l'avvio della simulazione (errori) o la segnala (avvisi).
+- Parametri non validi (NaN, negativi, non monotoni): rifiutati in fase di caricamento/modifica con messaggio.
+- Cancellazione e fallimenti: il risultato parziale è scartato; lo stato del progetto non cambia.
+
+## Dipendenze (giustificazione)
+
+| Crate | Motivo | Alternative scartate |
+|---|---|---|
+| `eframe`/`egui` | GUI richiesta dal progetto; multipiattaforma; modalità immediata adatta a canvas 2D | — |
+| `serde`, `serde_json` | Formati JSON versionati | Formati binari (non leggibili/diffabili) |
+| `csv` | Parsing robusto del CSV di misure | Parser manuale (fragile) |
+| `png` | Scrittura PNG minimale | `image` (più pesante, non serve) |
+| `rfd` | Dialoghi file nativi | Dialoghi egui custom |
+| `rayon` | Parallelismo data-parallel semplice | Thread manuali |
+| `thiserror`, `anyhow` | Errori tipizzati / ai confini | Enum scritti a mano |
+| `glam` | Vettori 2D/3D `f64` leggeri, nessuna numerica pesante | `nalgebra` (più pesante), `geo` (dipendenza grande, non serve) |
+| `directories` | Percorso corretto della cartella di configurazione su 3 OS (**aggiunta rispetto all'elenco iniziale; da confermare in it-03**) | Percorso hardcoded o variabili d'ambiente (non portabile) |
+| `proptest` (dev) | Test property-based per geometria e parser | Test casuali ad hoc |
+
+Nessuna crate di ottimizzazione: Nelder-Mead è implementato in proprio (pochi parametri, nessuna dipendenza,
+implementazione originale). Nessun codice copyleft.
+
+## Decisioni tecniche
+
+| ID | Decisione | Motivo |
+|---|---|---|
+| D1 | Workspace con 3 crate | Separa dominio, motore e UI; il motore è testabile senza GUI |
+| D2 | Trait `PropagationModel` | Sostituibilità del modello (obiettivo secondario) |
+| D3 | `Scene` indipendente dalle tabelle | La calibrazione cambia i valori senza ricompilare la geometria |
+| D4 | Snapshot immutabile al worker | Annullamento sicuro, progetto mai corrotto |
+| D5 | Undo/redo a snapshot (profondità 100, coalescenza dei trascinamenti) | Le piante sono piccole; evita un sistema di comandi complesso |
+| D6 | Somma incoerente di potenze | Niente fading veloce; risultati stabili e confrontabili |
+| D7 | Dead zone calcolata dal dBm salvato | La soglia cambia senza rieseguire la simulazione |
+| D8 | Nessun percorso misto riflessione+diffrazione in v1 | Contenere costo e complessità; documentato |
+| D9 | Tra piani: termine additivo + sorgente proiettata | Nessun raggio 3D; approssimazione dichiarata |
+| D10 | Export PNG via screenshot egui + ritaglio, con export CPU di riserva | "Vista e legenda correnti" senza scrivere un renderer di testo |
+| D11 | Determinismo | Ordine di somma fisso; parallelismo per righe di celle con ogni cella sequenziale |
+| D12 | Degradazione automatica con avviso | Requisito di budget di 60 s senza bloccare l'utente |
+| D13 | Rooms derivate da cicli chiusi di muri | Evita doppia fonte di verità tra muri e stanze |
+| D14 | Estensione della griglia = bounding box dei muri + 1 m | Mostra anche un margine esterno |
+
+## Sicurezza e robustezza
+
+- Nessuna rete; nessun `unsafe` (`#![forbid(unsafe_code)]`).
+- Limiti di dimensione per JSON e CSV (es. 50 MB / 1 M righe) e controllo dei valori (finiti, in intervallo).
+- Nessun dato sensibile salvato; nessun segreto nel repository.
+- Scrittura atomica dei file per evitare progetti troncati.
+
+## Prestazioni
+
+- Budget: ≤ 60 s per piano sul riferimento (4 core / 8 GB, 150 m² per piano, 2 piani, 0.25 m, 2 router).
+- Accelerazione: griglia uniforme di segmenti per le intersezioni; liste di segmenti illuminati per router; grafo di visibilità degli spigoli precalcolato.
+- Memoria: griglia `f32` per banda e piano (es. 2000 m² a 0.25 m ≈ 32.000 celle ≈ 128 KB).
+- Parallelismo per righe; avanzamento tramite contatore atomico.
+
+## Estendibilità
+
+L'architettura consente di:
+- sostituire il modello di propagazione implementando `PropagationModel`;
+- aggiungere una banda (6 GHz) estendendo `Band` e le tabelle;
+- aggiungere uno sfondo immagine nella UI senza toccare `core`/`sim`;
+- cambiare formato di export senza toccare la simulazione.

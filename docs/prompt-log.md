@@ -1,0 +1,116 @@
+# Prompt log
+
+## Scopo
+
+Questo file raccoglie i prompt realmente significativi usati durante il progetto. Non deve contenere
+tutto, ma solo gli scambi che hanno influenzato decisioni, codice, struttura o test.
+
+---
+
+## Prompt 01
+
+### Data
+2026-11-15
+
+### Strumento
+- Claude (Project "Agent's Docs Generator")
+
+### Obiettivo
+Trasformare la descrizione iniziale di WaveMap RF in documentazione completa e pianificazione per iterazioni.
+
+### Prompt
+```text
+PROJECT CONTEXT: WaveMap RF - applicazione desktop in Rust per modellare la pianta di casa/ufficio,
+posizionare router Wi-Fi ed eseguire una simulazione di propagazione con ray tracing 2D.
+Goals, users, feature F1-F6, requisiti non funzionali, vincoli tecnici (Rust stable, egui/eframe,
+JSON con schema version, nessuna rete a runtime), edge case e assunzioni.
+Istruzione finale: usare questo prompt nel Project Generation System per generare la documentazione completa.
+```
+
+### Output utile
+Analisi del brief: ambiguità sul modello fisico (ordine di riflessione, diffrazione, modello di
+attenuazione), sulla gestione di più router e più piani, sulla banda 6 GHz, sulla tabella di throughput,
+sulla calibrazione e sullo stack. Elenco di 19 domande tecniche e proposta di default.
+
+### Decisione presa
+Accettato integralmente: le domande sono state fatte una alla volta con scelte cliccabili.
+
+### Motivazione
+Il brief è dettagliato ma lascia aperte scelte che cambiano architettura e numero di iterazioni; chiarirle prima evita rilavorazioni.
+
+---
+
+## Prompt 02
+
+### Data
+2026-11-15
+
+### Strumento
+- Claude (Project "Agent's Docs Generator")
+
+### Obiettivo
+Chiarire i requisiti tecnici con domande a scelta singola.
+
+### Prompt
+```text
+Le domande devi farmele in chat cliccabili una alla volta.
+```
+Risposte scelte dall'utente (raccomandazioni accettate salvo dove indicato):
+riflessioni max 2; **diffrazione UTD completa con diffrazione multipla**; **attenuazione dB/cm con spessore**;
+**porta con stato aperta/chiusa**; angoli liberi con snap opzionale; tra piani termine additivo per solaio;
+miglior server; 6 GHz fuori scope; **canali larghi 40/160 MHz con stream = antenne del router**;
+Nelder-Mead proprio; min 10 misure/banda + regolarizzazione + 20% validazione; UI IT+EN; sfondo pianta fuori scope;
+elenco crate confermato; riferimento 4 core / 8 GB / 150 m² per piano su 2 piani; CI su 3 OS + zip/tar; MIT OR Apache-2.0.
+
+### Output utile
+Insieme di decisioni vincolanti riportate in `spec.md` (tabella "Decisioni confermate") e in `architecture.md`.
+
+### Decisione presa
+Accettato con modifiche dove l'utente ha scelto un'alternativa alla raccomandazione.
+
+### Motivazione
+Le scelte dell'utente che si discostano dal default comportano rischi mitigati nel piano:
+- UTD completa con diffrazione multipla → rischio di superare 60 s; mitigato con accelerazione spaziale, tetto ai raggi e **scala di degradazione automatica** (it-09).
+- dB/cm con spessore → più parametri da calibrare; mitigato con parametri "identificabili" e regolarizzazione (it-11).
+- Porta aperta/chiusa → gli stipiti diventano spigoli di diffrazione; test E13.
+- Canali larghi e stream = antenne → stima ottimistica; mitigato con regole di coerenza (larghezza e stream limitati dallo standard, soglia scalata con la larghezza) ed etichetta "massimo teorico".
+
+---
+
+## Prompt 03
+
+### Data
+2026-11-15
+
+### Strumento
+- Claude (Project "Agent's Docs Generator")
+
+### Obiettivo
+Generare in un'unica operazione tutti i file del progetto adattando i template (originariamente per .NET MAUI) a Rust/egui.
+
+### Prompt
+```text
+(Consolidamento automatico dopo le risposte: generare .gitignore, CLAUDE.md, README.md, docs/*.md e iterazioni.)
+```
+
+### Output utile
+Struttura del workspace, 13 iterazioni, matrice di test con valori analitici, scala di degradazione, adattamenti dei template.
+
+### Decisione presa
+Accettato; due adattamenti segnalati:
+- `api-notes.md` descrive i **formati dati locali** invece di API esterne (non ce ne sono).
+- Aggiunta della crate `directories` (non nell'elenco iniziale) per la cartella di configurazione: da confermare in it-03.
+
+### Motivazione
+Mantenere la struttura dei template senza inventare API inesistenti; la crate aggiuntiva evita percorsi hardcoded non portabili.
+
+---
+
+## Osservazioni finali
+
+Compilare al termine del progetto, riflettendo su:
+- Quali prompt si sono rivelati più efficaci e perché.
+- Quali prompt hanno generato codice meno utile o fuorviante.
+- In che modo l'AI ha migliorato il processo di sviluppo.
+- In quali casi è stato necessario correggere o rifiutare l'output.
+- Cosa si farebbe diversamente in un progetto futuro.
