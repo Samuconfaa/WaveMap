@@ -1,0 +1,121 @@
+//! Minimal i18n: JSON tables embedded in the binary, `t(key)` lookup.
+//!
+//! Default language: system locale if Italian/English, otherwise Italian.
+
+use std::collections::HashMap;
+use std::sync::{OnceLock, RwLock};
+
+const IT_JSON: &str = include_str!("../assets/i18n/it.json");
+const EN_JSON: &str = include_str!("../assets/i18n/en.json");
+
+/// Supported UI languages.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Lang {
+    It,
+    En,
+}
+
+impl Lang {
+    /// Language from a locale string such as `en_US.UTF-8` or `it-IT`; `None` if unsupported.
+    pub fn from_locale(locale: &str) -> Option<Self> {
+        let code = locale.trim().get(..2)?.to_ascii_lowercase();
+        match code.as_str() {
+            "it" => Some(Self::It),
+            "en" => Some(Self::En),
+            _ => None,
+        }
+    }
+
+    /// Detects the system language from the usual environment variables; Italian if unknown.
+    pub fn detect() -> Self {
+        ["LC_ALL", "LC_MESSAGES", "LANG"]
+            .iter()
+            .filter_map(|v| std::env::var(v).ok())
+            .find_map(|v| Self::from_locale(&v))
+            .unwrap_or(Self::It)
+    }
+}
+
+type Table = HashMap<String, String>;
+
+struct Tables {
+    it: Table,
+    en: Table,
+}
+
+fn tables() -> &'static Tables {
+    static TABLES: OnceLock<Tables> = OnceLock::new();
+    TABLES.get_or_init(|| Tables {
+        // Embedded files are checked by the `embedded_tables_parse` test.
+        it: serde_json::from_str(IT_JSON).unwrap_or_default(),
+        en: serde_json::from_str(EN_JSON).unwrap_or_default(),
+    })
+}
+
+fn current() -> &'static RwLock<Lang> {
+    static CURRENT: OnceLock<RwLock<Lang>> = OnceLock::new();
+    CURRENT.get_or_init(|| RwLock::new(Lang::detect()))
+}
+
+/// Sets the active language. Wired to the language preference in a later iteration.
+#[allow(dead_code)]
+pub fn set_lang(lang: Lang) {
+    if let Ok(mut guard) = current().write() {
+        *guard = lang;
+    }
+}
+
+/// Active language.
+pub fn lang() -> Lang {
+    current().read().map(|g| *g).unwrap_or(Lang::It)
+}
+
+/// Translation for `key`; falls back to Italian, then to the key itself (never silent: a missing
+/// key is visible in the UI).
+pub fn t(key: &str) -> String {
+    let tb = tables();
+    let primary = match lang() {
+        Lang::It => &tb.it,
+        Lang::En => &tb.en,
+    };
+    primary
+        .get(key)
+        .or_else(|| tb.it.get(key))
+        .cloned()
+        .unwrap_or_else(|| key.to_owned())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn embedded_tables_parse() {
+        assert!(serde_json::from_str::<Table>(IT_JSON).is_ok());
+        assert!(serde_json::from_str::<Table>(EN_JSON).is_ok());
+    }
+
+    #[test]
+    fn tables_have_same_keys() {
+        let tb = tables();
+        let mut it: Vec<_> = tb.it.keys().collect();
+        let mut en: Vec<_> = tb.en.keys().collect();
+        it.sort();
+        en.sort();
+        assert_eq!(it, en);
+        assert!(!it.is_empty());
+    }
+
+    #[test]
+    fn locale_parsing() {
+        assert_eq!(Lang::from_locale("en_US.UTF-8"), Some(Lang::En));
+        assert_eq!(Lang::from_locale("it-IT"), Some(Lang::It));
+        assert_eq!(Lang::from_locale("de_DE"), None);
+        assert_eq!(Lang::from_locale(""), None);
+    }
+
+    #[test]
+    fn missing_key_returns_key() {
+        assert_eq!(t("no.such.key"), "no.such.key");
+    }
+}
