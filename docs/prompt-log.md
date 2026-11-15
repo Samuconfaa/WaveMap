@@ -181,6 +181,35 @@ Evitare perdita di dati utente e silenzi: ogni errore di file ha un messaggio e 
 
 ---
 
+## Prompt 05 (it-09)
+
+### Contesto
+Prestazioni e degradazione controllata. Rischio R1 del piano: la UTD con diffrazione multipla poteva non stare nei 60 s.
+
+### Prompt
+```
+procedi con la it 9
+```
+
+### Output utile
+Misura prima di ottimizzare: il piano di riferimento richiedeva già solo 23 ms, il collo di bottiglia vero era un piano grande
+e molto partizionato (2000 m²: D=2 a 13.6 ms/cella). Tre ottimizzazioni con risultati identici bit a bit (catene di diffrazione
+per router, potatura del fascio per le riflessioni di ordine 2, potatura prima del coefficiente UTD); modulo `degrade` con sonda,
+livelli L0-L5 e riavvii; avvisi nella UI.
+
+### Decisioni prese dall'AI (da rivedere)
+- **Nessun cambio dei default** (R=2, D=2): il riferimento resta a L0 con ampio margine, quindi il task 7 (ridurre D) non serve.
+- L0 = configurazione dell'utente senza tetti (la tabella dell'architettura indicava "2/2", che avrebbe degradato chi sceglie D=3).
+- Budget per tentativo (non complessivo) e controllo della proiezione tra il 10% e il 50% delle righe.
+- Con il budget attivo la scelta del livello dipende dalla macchina: il risultato è deterministico solo a parità di livello. Dichiarato.
+- Nuovo metodo `probe_cost` nel trait `PropagationModel` (il modello sa separare preparazione e celle).
+
+### Motivazione
+Rispettare la scelta dell'utente (UTD completa di default) senza far aspettare minuti sui piani grandi, e dire sempre con quali
+parametri è stato calcolato il risultato.
+
+---
+
 ## Osservazioni finali
 
 Compilare al termine del progetto, riflettendo su:

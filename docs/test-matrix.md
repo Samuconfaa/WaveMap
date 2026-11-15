@@ -54,8 +54,8 @@ Valori analitici di riferimento (default: 2.45 GHz / 5.50 GHz, `n = 2`, TX 20 dB
 | T36 | Zone morte | Cambio soglia senza ricalcolo | Cambiare soglia | Maschera aggiornata, simulazione non rieseguita | A | 10 | ⬜ | |
 | T37 | Job | Avanzamento | Avviare simulazione | Progresso monotono fino al 100% | A | 06 | ✅ |`analytic::t37_progress_is_monotonic_up_to_100_percent` |
 | T38 | Job | Annullamento | Annullare a metà | Termina entro 1 s; hash del progetto invariato | A | 06 | ✅ |EC-07 · `analytic::t38_cancel_stops_the_job_and_leaves_the_project_untouched`, `job::cancel_mid_run_stops_within_a_second` |
-| T39 | Job | Degradazione | Piano grande | Livello ridotto scelto e avviso con parametri | A | 09 | ⬜ | EC-03 |
-| T40 | Job | Budget di tempo | Piano di riferimento, release | ≤ 60 s per piano | P | 09 | ⬜ | |
+| T39 | Job | Degradazione | Piano grande | Livello ridotto scelto e avviso con parametri | A | 09 | ✅ | EC-03; `degrade::t39_*` (scelta del livello, livelli saltati, riavvio al livello successivo, massimo 2 riavvii, annullamento della sonda), `jobs::t39_quality_message_lists_only_what_changed` |
+| T40 | Job | Budget di tempo | Piano di riferimento, release | ≤ 60 s per piano | P | 09 | ✅ | `perf::t40_reference_plan_within_the_budget_at_full_quality`: `reference_150m2` a L0 in 0.015 s (Apple M4, release) |
 | T41 | Persistenza | Round-trip | Salva e ricarica | Progetto identico | A | 03 | ✅ | `persistence_cases::t41_*` (file) · `persistence::tests::json_round_trip_is_identical` |
 | T42 | Persistenza | Schema precedente | Caricare fixture v1 con migrazione | Migrato e valido | A | 03 | ✅ | EC-08 · `t42_e06_old_schema_is_migrated_and_valid` (fixture `project_v1_old.json`, schema 0) |
 | T43 | Persistenza | Schema più recente | Fixture con versione futura | Errore con versione richiesta/supportata | A | 03 | ✅ | EC-08 · `t43_future_schema_is_rejected_with_versions` |
@@ -77,7 +77,7 @@ Valori analitici di riferimento (default: 2.45 GHz / 5.50 GHz, `n = 2`, TX 20 dB
 | T59 | Visualizzazione | Palette daltonici | Simulare deuteranopia, protanopia, tritanopia | Luminosità monotona e passi distinguibili | A | 10 | ⬜ | |
 | T60 | Export | PNG | Esportare risultato | PNG valido con heatmap e legenda, dimensioni attese | A/M | 10 | ⬜ | |
 | T61 | UI | Disclaimer | Aprire Risultati | Disclaimer 5-10 dB visibile | M | 10 | ⬜ | |
-| T62 | UI | UI non bloccata | Simulare piano grande | Frame < 50 ms, Annulla reattivo | M | 09 | ⬜ | |
+| T62 | UI | UI non bloccata | Simulare piano grande | Frame < 50 ms, Annulla reattivo | M | 09 | ✅ | Prova manuale con `stress_2000m2.wmap.json` (32 000 celle, ~24 s): scroll, hover e coordinate fluidi durante sonda e calcolo; Annulla al 32% immediato. Frame non misurati numericamente |
 | T63 | UI | Parametri avanzati nascosti | Avvio con default | RF nascosta fino a "Modalità avanzata" | M | 10 | ⬜ | |
 | T64 | i18n | Chiavi IT/EN | Confronto insiemi di chiavi | Stesse chiavi, nessun valore vuoto | A | 12 | ⬜ | |
 | T65 | Portabilità | Smoke test su 3 OS | Build e avvio su Windows/macOS/Linux | Avvio, apertura, simulazione, export | M | 13 | ⬜ | Parziale it-01: build, clippy, test e avvio finestra OK su macOS (smoke 10 s); Windows/Linux in attesa della prima esecuzione CI |
@@ -91,7 +91,7 @@ Valori analitici di riferimento (default: 2.45 GHz / 5.50 GHz, `n = 2`, TX 20 dB
 
 | ID | Caso | Tipo | Esito | Note |
 |---|---|---|---|---|
-| E01 | Piano molto grande (2000 m²) | P | ⬜ | Degradazione con avviso (T39) |
+| E01 | Piano molto grande (2000 m²) | P | ✅ | Degradazione con avviso (T39): `degrade::e01_large_plan_degrades_with_a_warning` (budget 1 s, automatico); `perf::e01_large_plan_with_the_default_budget` (60 s: L0 con D=2 in 23.6 s, L1 con D=3 su M4); in GUI con budget 1 s: L3 e avviso con i parametri |
 | E02 | Nessun router sul piano scelto | A | ⬜ | EC-14: messaggio chiaro, nessun job |
 | E03 | Router su piano diverso dal bersaglio | A | ⬜ | T25 |
 | E04 | CSV malformato, vuoto, o con numeri non validi | A | ⬜ | EC-11 |
@@ -102,7 +102,7 @@ Valori analitici di riferimento (default: 2.45 GHz / 5.50 GHz, `n = 2`, TX 20 dB
 | E09 | Router con parametri zero nel DB | A | ⬜ | T48 |
 | E10 | Muro di spessore zero o negativo | A | ✅ | Rifiutato da `Project::add_wall` e segnalato da validazione (`e10_*`) |
 | E11 | Soglia zone morte fuori intervallo | A | ⬜ | Limitata o rifiutata |
-| E12 | Griglia più fine di 0.05 m | A | ⬜ | Rifiutata (limite memoria/tempo) |
+| E12 | Griglia più fine di 0.05 m | A | ✅ | Rifiutata (limite memoria/tempo): `degrade::e12_grid_finer_than_5_cm_is_rejected` |
 | E13 | Porta aperta tra due stanze | A | ✅ | Nessuna attenuazione, diffrazione agli stipiti (`diffraction::e13_open_door_does_not_attenuate_and_its_jambs_diffract`) |
 | E14 | Più router quasi alla stessa potenza | A | ⬜ | Scelta deterministica (indice minore) |
 | E15 | Proprietà (proptest): round-trip JSON | A | ✅ | `e15_json_round_trip`; ha trovato l'errore di 1 ULP di `serde_json` (vedi it-03) |
