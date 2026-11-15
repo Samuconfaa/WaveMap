@@ -45,7 +45,7 @@ pub fn show(ui: &mut Ui, state: &mut AppState) -> Option<Goto> {
     }
     let mut goto = None;
     ScrollArea::vertical()
-        .auto_shrink([false, true])
+        .auto_shrink([false, false])
         .show(ui, |ui| {
             for issue in &issues {
                 let (tag, color) = match issue.severity {

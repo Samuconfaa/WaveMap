@@ -398,6 +398,8 @@ impl eframe::App for WaveMapApp {
             egui::Panel::bottom("validation")
                 .resizable(true)
                 .default_size(120.0)
+                .min_size(60.0)
+                .max_size(300.0)
                 .show(ui, |ui| {
                     if let Some(go) = validation::show(ui, &mut self.state) {
                         if let Some(p) = go.position {

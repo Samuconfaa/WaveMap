@@ -580,27 +580,47 @@ fn draw_plan(
         };
         let (start, end) = (w.a + dir * o.offset_m, w.a + dir * (o.offset_m + o.width_m));
         let (sa, sb) = (view.to_screen(rect, start), view.to_screen(rect, end));
-        let px = ((o.thickness_cm / 100.0 * view.px_per_m) as f32).max(2.0) + 2.0;
+        // The opening cuts a clearly visible gap in the wall (as wide as the wall), then the leaf
+        // or pane is drawn inside it.
+        let wall_px = ((w.thickness_cm / 100.0 * view.px_per_m) as f32).max(2.0);
+        let gap_px = wall_px + 4.0;
         if matches!(selection, Selection::Opening(id) if id == o.id) {
-            painter.line_segment([sa, sb], Stroke::new(px + 6.0, accent));
+            painter.line_segment([sa, sb], Stroke::new(gap_px + 6.0, accent));
         }
+        painter.line_segment([sa, sb], Stroke::new(gap_px, ui.visuals().extreme_bg_color));
+        let color = material_color(o.material);
         match o.kind {
-            OpeningKind::Door if o.open => {
-                // Open door: gap in the wall with a thin leaf swung 90 degrees.
-                painter.line_segment([sa, sb], Stroke::new(px, ui.visuals().extreme_bg_color));
-                let n = DVec2::new(-dir.y, dir.x) * o.width_m;
-                painter.line_segment(
-                    [sa, view.to_screen(rect, start + n)],
-                    Stroke::new(2.0, material_color(o.material)),
-                );
-            }
             OpeningKind::Door => {
-                painter.line_segment([sa, sb], Stroke::new(px, material_color(o.material)));
-                painter.line_segment([sa, sb], Stroke::new(1.0, Color32::BLACK));
+                // Leaf hinged at `start`, drawn closed (along the wall) or open (90 degrees),
+                // plus the quarter-circle swing.
+                let normal = DVec2::new(-dir.y, dir.x);
+                let leaf_end = if o.open {
+                    start + normal * o.width_m
+                } else {
+                    end
+                };
+                painter.line_segment(
+                    [sa, view.to_screen(rect, leaf_end)],
+                    Stroke::new(3.0, color),
+                );
+                let arc: Vec<Pos2> = (0..=12)
+                    .map(|i| {
+                        let a = std::f64::consts::FRAC_PI_2 * f64::from(i) / 12.0;
+                        let d = dir * a.cos() + normal * a.sin();
+                        view.to_screen(rect, start + d * o.width_m)
+                    })
+                    .collect();
+                painter.add(Shape::line(
+                    arc,
+                    Stroke::new(1.0, ui.visuals().weak_text_color()),
+                ));
             }
             OpeningKind::Window => {
-                painter.line_segment([sa, sb], Stroke::new(px, material_color(o.material)));
+                painter.line_segment([sa, sb], Stroke::new(wall_px, color));
                 painter.line_segment([sa, sb], Stroke::new(1.5, Color32::WHITE));
+                for p in [sa, sb] {
+                    painter.circle_filled(p, 2.0, Color32::WHITE);
+                }
             }
         }
     }
