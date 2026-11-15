@@ -106,6 +106,35 @@ Mantenere la struttura dei template senza inventare API inesistenti; la crate ag
 
 ---
 
+## Prompt 02 (it-01)
+
+### Data
+2026-11-15
+
+### Strumento
+- Claude Code
+
+### Obiettivo
+Eseguire l'iterazione 01 (workspace, finestra eframe, i18n, CI, licenze, skill) e verificare la disponibilità del nome.
+
+### Prompt
+```text
+procedi con l'iterazione 1
+```
+
+### Output utile
+Workspace compilante, finestra vuota "WaveMap RF", CI su 3 OS, tre skill in `.claude/skills/`.
+
+### Verifica del nome (task 11, eseguita 2026-11-15)
+- crates.io: `wavemap-rf` e `wavemap` non esistono (HTTP 404, nessun risultato di `cargo search`).
+- GitHub (ricerca `wavemap` nel nome): 48 repository, tra cui `ethz-asl/wavemap` (mappatura 3D per robotica). Nessuna corrispondenza esatta di "WaveMap RF", ma il nome base è **affollato**: rischio di confusione, non di conflitto su crates.io.
+- Decisione: mantenere "WaveMap RF" come nome provvisorio e il nome crate `wavemap-rf` se si pubblica; rivalutare in it-13.
+
+### Motivazione
+Chiude R6 per quanto riguarda crates.io; lascia aperto solo il rischio di confusione di marchio/ricerca.
+
+---
+
 ## Osservazioni finali
 
 Compilare al termine del progetto, riflettendo su:

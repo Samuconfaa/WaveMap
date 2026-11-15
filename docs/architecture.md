@@ -227,7 +227,7 @@ migrazione ha un test con un file fixture. Formati dettagliati in `docs/api-note
 
 | Crate | Motivo | Alternative scartate |
 |---|---|---|
-| `eframe`/`egui` | GUI richiesta dal progetto; multipiattaforma; modalità immediata adatta a canvas 2D | — |
+| `eframe`/`egui` | GUI richiesta dal progetto; multipiattaforma; modalità immediata adatta a canvas 2D. Feature attive (it-01): `default_fonts`, `glow`, `wayland`, `x11` (backend glow, niente `wgpu`: meno dipendenze) | — |
 | `serde`, `serde_json` | Formati JSON versionati | Formati binari (non leggibili/diffabili) |
 | `csv` | Parsing robusto del CSV di misure | Parser manuale (fragile) |
 | `png` | Scrittura PNG minimale | `image` (più pesante, non serve) |

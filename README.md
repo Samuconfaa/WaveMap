@@ -22,7 +22,7 @@ potenza ricevuta (dBm), il throughput stimato (Mbps) e le zone morte.
 - Export: heatmap PNG, progetto JSON.
 - Tutto locale: nessuna chiamata di rete.
 
-Stato: pianificazione completata, sviluppo non iniziato (vedi `docs/plan.md`).
+Stato: it-01 completata (workspace e finestra vuota); sviluppo in corso (vedi `docs/plan.md`).
 
 ## Setup
 
