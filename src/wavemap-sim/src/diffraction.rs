@@ -154,12 +154,16 @@ fn cot_pair(beta: f64, n: f64, kl: f64) -> Cx {
 pub fn edge_loss_db(wedge: &Wedge, from: DVec2, to: DVec2, s_in: f64, k: f64) -> Option<f64> {
     let phi_in = wedge.angle_to(from)?;
     let phi_out = wedge.angle_to(to)?;
-    let s = wedge.point.distance(to);
+    loss_from_angles(wedge.n, phi_in, phi_out, s_in, wedge.point.distance(to), k)
+}
+
+/// [`edge_loss_db`] from the angles `phi_in`, `phi_out` (rad, from the first face) and the
+/// lengths `s_in` before and `s` after the edge.
+fn loss_from_angles(n: f64, phi_in: f64, phi_out: f64, s_in: f64, s: f64, k: f64) -> Option<f64> {
     if s_in < 1e-9 || s < 1e-9 {
         return None;
     }
     let kl = k * s_in * s / (s_in + s);
-    let n = wedge.n;
     let a = cot_pair(phi_out - phi_in, n, kl);
     let b = cot_pair(phi_out + phi_in, n, kl);
     // Mean of the soft and hard coefficients, in power.
@@ -183,7 +187,8 @@ pub struct Search<'a> {
     /// Transmission loss (dB) of the walls crossed by a straight leg.
     pub wall_loss_db: &'a dyn Fn(DVec2, DVec2) -> f64,
     /// True when a path of this length (m) that already lost this much (dB, walls and
-    /// diffraction) cannot reach the minimum ray power, whatever it does next.
+    /// diffraction) cannot reach the minimum ray power, whatever it does next. Must be
+    /// monotonic: more length or more loss never makes a weak path strong again.
     pub too_weak: &'a dyn Fn(f64, f64) -> bool,
 }
 
@@ -195,14 +200,30 @@ pub struct DiffractionGraph {
     adjacency: Vec<Vec<u32>>,
 }
 
-struct Walk<'a> {
-    scene: &'a Scene,
-    graph: &'a DiffractionGraph,
-    search: &'a Search<'a>,
-    rx: DVec2,
-    verts: [DVec2; MAX_VERTICES],
-    chain: [u32; MAX_VERTICES],
-    len: usize,
+/// A chain `source -> wedge_1 -> .. -> wedge_k` up to its last wedge, with everything that
+/// does not depend on the receiver: the loss of the edges before the last one, the wall loss
+/// of the legs and the direction of arrival at the last wedge.
+#[derive(Debug, Clone, Copy)]
+struct Chain {
+    wedges: [u32; MAX_DIFFRACTION_ORDER as usize],
+    len: u8,
+    /// Angle of the previous vertex seen from the last wedge (rad, in its exterior sector).
+    phi_in: f64,
+    /// Path length up to the last wedge (m).
+    s_in: f64,
+    /// Wall loss of the legs so far (dB), summed leg by leg from the source.
+    walls_db: f64,
+    /// Loss of the edges before the last one (dB).
+    diff_db: f64,
+}
+
+/// The diffraction chains of one source, built once per router (see
+/// [`DiffractionGraph::chains`]) and completed for each receiver by
+/// [`ChainSet::paths_to`]. Only the last leg and the last edge depend on the receiver.
+#[derive(Debug, Clone)]
+pub struct ChainSet {
+    source: DVec2,
+    chains: Vec<Chain>,
 }
 
 impl DiffractionGraph {
@@ -229,9 +250,91 @@ impl DiffractionGraph {
         self.adjacency.get(i).map_or(0, Vec::len)
     }
 
+    /// The chains of `1..=search.max_order` edges that start at `source`, in depth-first order
+    /// (wedge index ascending, no wedge twice). A chain that is already too weak at its last
+    /// wedge, or whose edges do not see each other, is left out.
+    pub fn chains(&self, scene: &Scene, source: DVec2, search: &Search) -> ChainSet {
+        let order = usize::from(search.max_order.min(MAX_DIFFRACTION_ORDER));
+        let mut chains = Vec::new();
+        if order > 0 {
+            for (i, w) in scene.wedges().iter().enumerate() {
+                let Some(phi_in) = w.angle_to(source) else {
+                    continue;
+                };
+                let d = source.distance(w.point);
+                let walls = (search.wall_loss_db)(source, w.point);
+                if (search.too_weak)(d, walls) {
+                    continue;
+                }
+                let mut wedges = [0; MAX_DIFFRACTION_ORDER as usize];
+                wedges[0] = i as u32;
+                let first = Chain {
+                    wedges,
+                    len: 1,
+                    phi_in,
+                    s_in: d,
+                    walls_db: walls,
+                    diff_db: 0.0,
+                };
+                self.grow(scene, source, search, order, first, &mut chains);
+            }
+        }
+        ChainSet { source, chains }
+    }
+
+    /// Records `chain` and, below `order` edges, every chain that continues it.
+    fn grow(
+        &self,
+        scene: &Scene,
+        source: DVec2,
+        search: &Search,
+        order: usize,
+        chain: Chain,
+        out: &mut Vec<Chain>,
+    ) {
+        out.push(chain);
+        let k = usize::from(chain.len);
+        if k >= order {
+            return;
+        }
+        let here = chain.wedges[k - 1] as usize;
+        let wedge = scene.wedges()[here];
+        let prev = if k == 1 {
+            source
+        } else {
+            scene.wedges()[chain.wedges[k - 2] as usize].point
+        };
+        for &j in &self.adjacency[here] {
+            if chain.wedges[..k].contains(&j) {
+                continue;
+            }
+            let next = scene.wedges()[j as usize];
+            let Some(l) = edge_loss_db(&wedge, prev, next.point, chain.s_in, search.k) else {
+                continue;
+            };
+            let Some(phi_in) = next.angle_to(wedge.point) else {
+                continue;
+            };
+            let leg = wedge.point.distance(next.point);
+            let leg_walls = (search.wall_loss_db)(wedge.point, next.point);
+            let mut c = chain;
+            c.wedges[k] = j;
+            c.len += 1;
+            c.phi_in = phi_in;
+            c.s_in += leg;
+            c.walls_db += leg_walls;
+            c.diff_db += l;
+            if (search.too_weak)(c.s_in, c.walls_db + c.diff_db) {
+                continue;
+            }
+            self.grow(scene, source, search, order, c, out);
+        }
+    }
+
     /// Diffracted paths from `source` to `rx` with `1..=search.max_order` edges, appended to
     /// `out` in a fixed order (depth first, wedge index ascending). Each path carries its
-    /// diffraction loss in `extra_loss_db`; wall losses are left to the caller.
+    /// diffraction loss in `extra_loss_db` and its wall loss. Builds the chains on every call:
+    /// for many receivers build them once with [`DiffractionGraph::chains`].
     pub fn paths_to(
         &self,
         scene: &Scene,
@@ -240,87 +343,102 @@ impl DiffractionGraph {
         search: &Search,
         out: &mut Vec<Path>,
     ) {
-        let order = search.max_order.min(MAX_DIFFRACTION_ORDER);
-        if order == 0 {
-            return;
+        let set = self.chains(scene, source, search);
+        let mut legs = LegCache::default();
+        set.paths_to(scene, rx, search, &mut legs, out);
+    }
+}
+
+/// Wall loss of the last leg `wedge -> receiver`, computed at most once per wedge and
+/// receiver. Reused across receivers to avoid an allocation per cell.
+#[derive(Debug, Default)]
+pub struct LegCache {
+    rx: Option<DVec2>,
+    walls_db: Vec<f64>,
+}
+
+impl LegCache {
+    fn reset(&mut self, rx: DVec2, wedges: usize) {
+        if self.rx != Some(rx) || self.walls_db.len() != wedges {
+            self.rx = Some(rx);
+            self.walls_db.clear();
+            self.walls_db.resize(wedges, f64::NAN);
         }
-        let mut walk = Walk {
-            scene,
-            graph: self,
-            search,
-            rx,
-            verts: [DVec2::ZERO; MAX_VERTICES],
-            chain: [0; MAX_VERTICES],
-            len: 0,
-        };
-        for (i, w) in scene.wedges().iter().enumerate() {
-            if w.angle_to(source).is_none() {
-                continue;
-            }
-            let d = source.distance(w.point);
-            let walls = (search.wall_loss_db)(source, w.point);
-            if (search.too_weak)(d, walls) {
-                continue;
-            }
-            walk.verts[0] = source;
-            walk.verts[1] = w.point;
-            walk.chain[1] = i as u32;
-            walk.len = 2;
-            walk.extend(order, d, walls, 0.0, out);
+    }
+
+    fn get(&mut self, i: usize, compute: impl FnOnce() -> f64) -> f64 {
+        let v = self.walls_db[i];
+        if v.is_nan() {
+            let v = compute();
+            self.walls_db[i] = v;
+            v
+        } else {
+            v
         }
     }
 }
 
-impl Walk<'_> {
-    /// `self.verts[..len]` is `source, wedge_1, .. wedge_k`; `s_in` is the length so far,
-    /// `walls` and `diff` the losses of the completed legs and edges (the edge `k` is not
-    /// included yet).
-    fn extend(&mut self, order: u8, s_in: f64, walls: f64, diff: f64, out: &mut Vec<Path>) {
-        let k_edges = self.len - 1;
-        let here = self.chain[k_edges] as usize;
-        let wedge = self.scene.wedges()[here];
-        let prev = self.verts[self.len - 2];
+impl ChainSet {
+    /// Number of chains.
+    pub fn len(&self) -> usize {
+        self.chains.len()
+    }
 
-        // Finish at the receiver.
-        if let Some(l) = edge_loss_db(&wedge, prev, self.rx, s_in, self.search.k) {
-            let leg_walls = (self.search.wall_loss_db)(wedge.point, self.rx);
-            let total_len = s_in + wedge.point.distance(self.rx);
-            let total_diff = diff + l;
-            if !(self.search.too_weak)(total_len, walls + leg_walls + total_diff) {
-                let mut pts = [DVec2::ZERO; MAX_VERTICES];
-                pts[..self.len].copy_from_slice(&self.verts[..self.len]);
-                pts[self.len] = self.rx;
-                out.push(Path::new(
-                    PathKind::Diffraction(k_edges as u8),
-                    &pts[..=self.len],
-                    total_diff,
-                ));
-            }
-        }
+    /// True when there are no chains.
+    pub fn is_empty(&self) -> bool {
+        self.chains.is_empty()
+    }
 
-        // Go on to another edge.
-        if k_edges >= usize::from(order) {
-            return;
-        }
-        for &j in &self.graph.adjacency[here] {
-            if self.chain[1..=k_edges].contains(&j) {
-                continue;
-            }
-            let next = self.scene.wedges()[j as usize].point;
-            let Some(l) = edge_loss_db(&wedge, prev, next, s_in, self.search.k) else {
+    /// Completes every chain at `rx` and appends the valid, strong enough paths to `out`, in
+    /// chain order. `search` must be the one the chains were built with.
+    pub fn paths_to(
+        &self,
+        scene: &Scene,
+        rx: DVec2,
+        search: &Search,
+        legs: &mut LegCache,
+        out: &mut Vec<Path>,
+    ) {
+        let wedges = scene.wedges();
+        legs.reset(rx, wedges.len());
+        for c in &self.chains {
+            let k = usize::from(c.len);
+            let last = c.wedges[k - 1] as usize;
+            let wedge = &wedges[last];
+            let Some(phi_out) = wedge.angle_to(rx) else {
                 continue;
             };
-            let leg = wedge.point.distance(next);
-            let leg_walls = (self.search.wall_loss_db)(wedge.point, next);
-            let (new_len, new_walls, new_diff) = (s_in + leg, walls + leg_walls, diff + l);
-            if (self.search.too_weak)(new_len, new_walls + new_diff) {
+            let s = wedge.point.distance(rx);
+            let total_len = c.s_in + s;
+            // The last leg and the last edge only add loss: drop a chain as soon as it is too
+            // weak, before the costly edge coefficient.
+            if (search.too_weak)(total_len, c.walls_db + c.diff_db) {
                 continue;
             }
-            self.verts[self.len] = next;
-            self.chain[self.len] = j;
-            self.len += 1;
-            self.extend(order, new_len, new_walls, new_diff, out);
-            self.len -= 1;
+            let leg_walls = legs.get(last, || (search.wall_loss_db)(wedge.point, rx));
+            let walls = c.walls_db + leg_walls;
+            if (search.too_weak)(total_len, walls + c.diff_db) {
+                continue;
+            }
+            let Some(l) = loss_from_angles(wedge.n, c.phi_in, phi_out, c.s_in, s, search.k) else {
+                continue;
+            };
+            let diff = c.diff_db + l;
+            if (search.too_weak)(total_len, walls + diff) {
+                continue;
+            }
+            let mut pts = [DVec2::ZERO; MAX_VERTICES];
+            pts[0] = self.source;
+            for (p, &w) in pts[1..=k].iter_mut().zip(&c.wedges[..k]) {
+                *p = wedges[w as usize].point;
+            }
+            pts[k + 1] = rx;
+            out.push(Path::with_walls(
+                PathKind::Diffraction(c.len),
+                &pts[..k + 2],
+                diff,
+                walls,
+            ));
         }
     }
 }

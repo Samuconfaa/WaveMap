@@ -48,6 +48,9 @@ pub struct Path {
     len: u8,
     /// Sum of the reflection or diffraction losses along the path (dB).
     pub extra_loss_db: f64,
+    /// Wall loss of all legs (dB) when the search already computed it, summed leg by leg
+    /// from the router; `None` when the caller must compute it.
+    pub walls_db: Option<f64>,
 }
 
 impl Path {
@@ -60,6 +63,20 @@ impl Path {
             vertices,
             len: n as u8,
             extra_loss_db,
+            walls_db: None,
+        }
+    }
+
+    /// A path whose wall loss is already known.
+    pub(crate) fn with_walls(
+        kind: PathKind,
+        points: &[DVec2],
+        extra_loss_db: f64,
+        walls_db: f64,
+    ) -> Self {
+        Self {
+            walls_db: Some(walls_db),
+            ..Self::new(kind, points, extra_loss_db)
         }
     }
 
@@ -137,6 +154,50 @@ fn collinear(p: &Segment, q: &Segment) -> bool {
     signed_distance(p, q.a).abs() < ON_LINE_M && signed_distance(p, q.b).abs() < ON_LINE_M
 }
 
+/// True when some point of `target` may be reached by a ray from `apex` that first crosses
+/// `through`: the segment meets the region beyond the line of `through` inside the angle that
+/// `through` spans from `apex`. Every valid order-2 reflection point lies there (its first leg
+/// back towards the first image crosses the first segment), so images whose second segment
+/// fails this test can never give a path. Conservative by [`ON_LINE_M`].
+fn in_beam(apex: DVec2, through: &Segment, target: &Segment) -> bool {
+    let (p, q) = (through.a - apex, through.b - apex);
+    let span = cross(p, q);
+    if span.abs() < 1e-12 {
+        return true;
+    }
+    // Half-planes `f(x) >= 0`, with `f` scaled to metres so the tolerance is a distance.
+    let s = span.signum();
+    let (pl, ql) = (p.length(), q.length());
+    let e = q - p;
+    let el = e.length();
+    let half = |x: DVec2| -> [f64; 3] {
+        let r = x - apex;
+        [
+            // On the side of `b` of the line apex -> a.
+            s * cross(p, r) / pl,
+            // On the side of `a` of the line apex -> b.
+            s * cross(r, q) / ql,
+            // Beyond the line of `through`, on the side away from the apex.
+            -s * cross(e, r - p) / el,
+        ]
+    };
+    let (fa, fb) = (half(target.a), half(target.b));
+    // Clip the parameter interval [0, 1] of `target` against each half-plane.
+    let (mut lo, mut hi) = (0.0f64, 1.0f64);
+    for k in 0..3 {
+        let (a, b) = (fa[k] + ON_LINE_M, fb[k] + ON_LINE_M);
+        if a < 0.0 && b < 0.0 {
+            return false;
+        }
+        if a < 0.0 {
+            lo = lo.max(a / (a - b));
+        } else if b < 0.0 {
+            hi = hi.min(a / (a - b));
+        }
+    }
+    lo <= hi
+}
+
 impl ImageSet {
     /// Builds the images of `source` for reflection orders `1..=order` (clamped to
     /// [`MAX_ORDER`]). Order 0 gives an empty set.
@@ -163,6 +224,7 @@ impl ImageSet {
                     if j == i
                         || collinear(&segs[i], sj)
                         || signed_distance(sj, im.pos).abs() <= ON_LINE_M
+                        || !in_beam(im.pos, &segs[i], sj)
                     {
                         continue;
                     }
@@ -264,6 +326,24 @@ mod tests {
         assert!(hit(&s, v(5.0, 1.0), v(5.0, -1.0)).is_none());
         assert!(hit(&s, v(1.0, 1.0), v(1.0, 0.5)).is_none());
         assert!(hit(&s, v(0.0, 1.0), v(4.0, 1.0)).is_none());
+    }
+
+    #[test]
+    fn beam_contains_what_lies_beyond_the_segment_inside_its_angle() {
+        // Apex below the x axis, segment [-1, 1] on the axis: the beam opens upwards.
+        let apex = v(0.0, -1.0);
+        let through = seg(v(-1.0, 0.0), v(1.0, 0.0));
+        assert!(in_beam(apex, &through, &seg(v(-0.5, 2.0), v(0.5, 2.0))));
+        // Wide target crossing the whole beam, ends outside it.
+        assert!(in_beam(apex, &through, &seg(v(-9.0, 1.0), v(9.0, 1.0))));
+        // Outside the angle (to the right of the line apex -> (1, 0) at height 2: x > 3).
+        assert!(!in_beam(apex, &through, &seg(v(3.5, 2.0), v(5.0, 2.0))));
+        // On the apex side of the segment line.
+        assert!(!in_beam(apex, &through, &seg(v(-0.5, -0.5), v(0.5, -0.5))));
+        // Same answers with the segment reversed.
+        let rev = seg(v(1.0, 0.0), v(-1.0, 0.0));
+        assert!(in_beam(apex, &rev, &seg(v(-0.5, 2.0), v(0.5, 2.0))));
+        assert!(!in_beam(apex, &rev, &seg(v(3.5, 2.0), v(5.0, 2.0))));
     }
 
     #[test]
