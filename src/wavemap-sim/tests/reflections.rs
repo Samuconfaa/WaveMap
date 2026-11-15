@@ -43,6 +43,8 @@ fn paths(prj: &Project, f: FloorId, order: u8, rx: DVec2) -> Vec<Path> {
 fn power(prj: &Project, f: FloorId, order: u8, rx: DVec2) -> f64 {
     let mut prj = prj.clone();
     prj.settings.max_reflection_order = order;
+    // Reflections only: the free ends of the walls would add diffracted rays.
+    prj.settings.max_diffraction_order = 0;
     let scene = Scene::compile(prj.floor(f).expect("floor"));
     let req = SimRequest::from_project(&prj, f, Band::Ghz2_4).expect("request");
     MODEL.received_power_dbm(&scene, &req, 0, rx)
@@ -188,6 +190,7 @@ fn timing_apartment_by_reflection_order() {
     for order in 0..=2u8 {
         let mut prj = apartment_2br();
         prj.settings.max_reflection_order = order;
+        prj.settings.max_diffraction_order = 0;
         let f = prj.floors[0].id;
         let scene = Scene::compile(prj.floor(f).expect("floor"));
         let req = SimRequest::from_project(&prj, f, Band::Ghz2_4).expect("request");

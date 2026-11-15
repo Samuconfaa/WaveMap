@@ -1,13 +1,14 @@
 //! Propagation engine for WaveMap RF (behind the `PropagationModel` trait).
 //!
-//! `RayTracing2D`: direct path (it-06) plus specular reflections up to order 2 (it-07), wall
-//! and slab losses, incoherent sum, best server, background jobs with progress and
-//! cancellation. Diffraction arrives in it-08.
+//! `RayTracing2D`: direct path (it-06), specular reflections up to order 2 (it-07) and UTD
+//! diffraction up to order 3 (it-08), wall and slab losses, incoherent sum, best server,
+//! background jobs with progress and cancellation.
 #![forbid(unsafe_code)]
 #![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used))]
 
 pub mod antenna;
 pub mod combine;
+pub mod diffraction;
 pub mod interfloor;
 pub mod job;
 pub mod model_trait;

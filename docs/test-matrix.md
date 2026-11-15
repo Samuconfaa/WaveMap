@@ -35,14 +35,14 @@ Valori analitici di riferimento (default: 2.45 GHz / 5.50 GHz, `n = 2`, TX 20 dB
 | T17 | Propagazione | Muro singolo cartongesso | Un muro 10 cm tra router e punto | −3.0 dB rispetto a T14 | A | 06 | ✅ |`analytic::t17_single_drywall_wall_costs_three_db` |
 | T18 | Propagazione | Immagine speculare | Router e punto davanti a un muro | Punto di riflessione corretto sul segmento | A | 07 | ✅ |`reflections::t18_mirror_image_gives_the_reflection_point` |
 | T19 | Propagazione | Ordine di riflessione | Due pareti parallele | Raggi di ordine 1 e 2 presenti; ordine 3 assente con R = 2 | A | 07 | ✅ |`reflections::t19_two_parallel_walls_give_order_1_and_2_but_no_order_3` |
-| T20 | Propagazione | Diffrazione al semipiano | Punto nel confine d'ombra di un'estremità libera | Livello ≈ −6 dB rispetto al libero (±1.5 dB), continuo attraversando il confine | A | 08 | ⬜ | |
-| T21 | Propagazione | Diffrazione multipla | Due spigoli in sequenza | Potenza < caso a una diffrazione e > soglia −110 dBm; presente solo con D ≥ 2 | A | 08 | ⬜ | |
+| T20 | Propagazione | Diffrazione al semipiano | Punto nel confine d'ombra di un'estremità libera | Livello ≈ −6 dB rispetto al libero (±1.5 dB), continuo attraversando il confine | A | 08 | ✅ |`diffraction::t20_half_plane_loses_six_db_at_the_shadow_boundary`, `t20_diffracted_ray_is_continuous_across_the_shadow_boundary`, `t20_behind_the_edge_power_is_below_free_space_and_above_the_wall_only_case` |
+| T21 | Propagazione | Diffrazione multipla | Due spigoli in sequenza | Potenza < caso a una diffrazione e > soglia −110 dBm; presente solo con D ≥ 2 | A | 08 | ✅ |`diffraction::t21_two_edges_in_sequence_exist_only_with_order_two`, `t21_second_order_adds_power_behind_two_screens` |
 | T22 | Propagazione | Somma incoerente | Due raggi uguali | +3.0 dB rispetto a un raggio | A | 07 | ✅ |`reflections::t22_two_equal_rays_add_three_db` |
-| T23 | Propagazione | Tetto ai raggi | Scena con molti raggi | Al massimo 64 per cella; sotto −110 dBm scartati | A | 08 | ⬜ | |
+| T23 | Propagazione | Tetto ai raggi | Scena con molti raggi | Al massimo 64 per cella; sotto −110 dBm scartati | A | 08 | ✅ |`diffraction::t23_at_most_64_rays_and_weak_rays_are_dropped` |
 | T24 | Propagazione | Miglior server | Due router sullo stesso piano | Per cella è scelto il massimo e registrato l'indice | A | 06 | ✅ |`analytic::t24_best_server_is_the_strongest_with_its_index`, `t24_tie_goes_to_the_lowest_index` |
 | T25 | Propagazione | Tra piani | Router su piano 0, punto su piano 1 | Perdita = solaio + distanza 3D | A | 06 | ✅ |EC-04 · `analytic::t25_other_floor_adds_slab_loss_and_3d_distance` |
 | T26 | Propagazione | Altezza router | Stessa posizione 2D, altezze diverse | Distanza 3D usata in PL | A | 06 | ✅ |`analytic::t26_router_height_changes_the_3d_distance` |
-| T27 | Propagazione | Determinismo | Stessa simulazione con 1 e 4 thread | Griglie identiche bit a bit | A | 08 | ⬜ | |
+| T27 | Propagazione | Determinismo | Stessa simulazione con 1 e 4 thread | Griglie identiche bit a bit | A | 08 | ✅ |`diffraction::t27_result_with_diffraction_does_not_depend_on_the_number_of_threads` |
 | T28 | Propagazione | Pattern settoriale | Router con settore 60° | Guadagno ridotto fuori fascio (avanti/indietro) | A | 06 | ✅ |`antenna::t28_sector_drops_off_axis`, `analytic::t28_sector_router_is_weaker_off_beam` |
 | T29 | Throughput | Monotonia | Potenza crescente | Mbps non decrescenti | A | 10 | ⬜ | |
 | T30 | Throughput | Sotto soglia | Potenza < soglia effettiva | 0 Mbps | A | 10 | ⬜ | |
@@ -103,11 +103,11 @@ Valori analitici di riferimento (default: 2.45 GHz / 5.50 GHz, `n = 2`, TX 20 dB
 | E10 | Muro di spessore zero o negativo | A | ✅ | Rifiutato da `Project::add_wall` e segnalato da validazione (`e10_*`) |
 | E11 | Soglia zone morte fuori intervallo | A | ⬜ | Limitata o rifiutata |
 | E12 | Griglia più fine di 0.05 m | A | ⬜ | Rifiutata (limite memoria/tempo) |
-| E13 | Porta aperta tra due stanze | A | ⬜ | Nessuna attenuazione, diffrazione agli stipiti |
+| E13 | Porta aperta tra due stanze | A | ✅ | Nessuna attenuazione, diffrazione agli stipiti (`diffraction::e13_open_door_does_not_attenuate_and_its_jambs_diffract`) |
 | E14 | Più router quasi alla stessa potenza | A | ⬜ | Scelta deterministica (indice minore) |
 | E15 | Proprietà (proptest): round-trip JSON | A | ✅ | `e15_json_round_trip`; ha trovato l'errore di 1 ULP di `serde_json` (vedi it-03) |
 | E16 | Proprietà (proptest): geometria (distanza, intersezione) | A | ✅ | `geometry::tests::e16_*` (3 proprietà) |
-| E17 | Posizione ricevitore su un muro | A | ⬜ | Nessun crash; valore finito |
+| E17 | Posizione ricevitore su un muro | A | ✅ | Nessun crash; valore finito (`diffraction::e17_receiver_on_a_wall_or_on_an_edge_gives_finite_values`) |
 | E18 | File di progetto con valori non finiti | A | ✅ | Rifiutato · `e18_*` (NaN/Infinity/1e999, fuori intervallo, riferimenti e id non validi) |
 
 ## Bug trovati

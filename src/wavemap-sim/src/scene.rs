@@ -1,7 +1,7 @@
 //! Compiled geometry of one floor, independent of the material tables.
 //!
 //! Walls are cut at their openings: an *open door* leaves a gap (free space, whose two ends
-//! become diffraction edges for it-08), any other opening (closed door, window) becomes its own
+//! become diffraction wedges), any other opening (closed door, window) becomes its own
 //! segment with the opening's material and thickness. Segments keep the material id, not a loss
 //! value, so calibration can change the tables without recompiling the scene.
 //!
@@ -14,6 +14,10 @@ use wavemap_core::model::{Floor, FloorId, OpeningId, OpeningKind, Wall, WallId};
 const EPS: f64 = 1e-9;
 /// Preferred acceleration-grid cell size.
 const TARGET_CELL_M: f64 = 1.0;
+/// Directions closer than this to a wedge face are "on the face" (rad).
+const FACE_TOLERANCE_RAD: f64 = 1e-9;
+/// Wall ends closer than this (m) are the same node when building wedges.
+const NODE_TOLERANCE_M: f64 = 1e-6;
 /// Upper bound on acceleration-grid cells (the cell size is doubled until it fits).
 const MAX_GRID_CELLS: f64 = 250_000.0;
 
@@ -34,6 +38,38 @@ pub struct Segment {
     pub opening: Option<OpeningId>,
 }
 
+/// A diffracting wedge: a point where the free space around the walls has an interior angle
+/// larger than 180 degrees (a free wall end, or the outer side of a corner).
+///
+/// UTD angles are measured counter-clockwise from the first face: the exterior region is the
+/// sector of `n * pi` radians that starts at the direction `theta0_rad`. A free wall end is a
+/// half-plane (`n = 2`); a corner of two walls at an angle `alpha` has `n = (2 pi - alpha) / pi`
+/// on its outer side. Sectors of 180 degrees or less (inner corners, T joints, straight joints)
+/// do not diffract.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Wedge {
+    /// Position of the edge (m).
+    pub point: DVec2,
+    /// Direction of the first face, counter-clockwise angle from +X in `[0, 2 pi)`.
+    pub theta0_rad: f64,
+    /// Exterior angle in units of pi, in `(1, 2]`.
+    pub n: f64,
+}
+
+impl Wedge {
+    /// Angle `phi` of the direction `point -> q` measured from the first face, if `q` lies
+    /// strictly inside the exterior sector (not on a face, not on the edge itself).
+    pub fn angle_to(&self, q: DVec2) -> Option<f64> {
+        let v = q - self.point;
+        if v.length_squared() < 1e-12 {
+            return None;
+        }
+        let phi = (v.y.atan2(v.x) - self.theta0_rad).rem_euclid(std::f64::consts::TAU);
+        let span = self.n * std::f64::consts::PI;
+        (phi > FACE_TOLERANCE_RAD && phi < span - FACE_TOLERANCE_RAD).then_some(phi)
+    }
+}
+
 #[derive(Debug, Clone)]
 struct Grid {
     min: DVec2,
@@ -49,6 +85,7 @@ pub struct Scene {
     floor: FloorId,
     segments: Vec<Segment>,
     edges: Vec<DVec2>,
+    wedges: Vec<Wedge>,
     min: DVec2,
     max: DVec2,
     grid: Grid,
@@ -68,10 +105,12 @@ impl Scene {
 
         let (min, max) = bounds(&segments);
         let grid = Grid::build(&segments, min, max);
+        let wedges = build_wedges(&segments);
         Self {
             floor: floor.id,
             segments,
             edges,
+            wedges,
             min,
             max,
             grid,
@@ -88,9 +127,15 @@ impl Scene {
         &self.segments
     }
 
-    /// Diffraction edges: wall end points and the ends of open-door gaps (no duplicates).
+    /// End points of the walls and of the open-door gaps (no duplicates). Diffraction uses
+    /// [`Scene::wedges`], which also knows the angle of each edge.
     pub fn edges(&self) -> &[DVec2] {
         &self.edges
+    }
+
+    /// Diffracting wedges, ordered by position (x, then y) and then by angle.
+    pub fn wedges(&self) -> &[Wedge] {
+        &self.wedges
     }
 
     /// Lower-left corner of the bounding box of the geometry.
@@ -116,6 +161,81 @@ impl Scene {
         out.sort_unstable();
         out.dedup();
     }
+}
+
+/// Groups the segment ends into nodes and turns every free sector wider than 180 degrees into
+/// a wedge.
+fn build_wedges(segments: &[Segment]) -> Vec<Wedge> {
+    // (node position, direction angle of one incident segment seen from the node)
+    let mut ends: Vec<(DVec2, f64)> = Vec::with_capacity(segments.len() * 2);
+    for s in segments {
+        let d = s.b - s.a;
+        if d.length() < EPS {
+            continue;
+        }
+        ends.push((s.a, d.y.atan2(d.x).rem_euclid(std::f64::consts::TAU)));
+        ends.push((s.b, (-d.y).atan2(-d.x).rem_euclid(std::f64::consts::TAU)));
+    }
+    ends.sort_by(|p, q| p.0.x.total_cmp(&q.0.x).then(p.0.y.total_cmp(&q.0.y)));
+
+    let mut wedges = Vec::new();
+    let mut i = 0;
+    while i < ends.len() {
+        // Nodes are runs of nearly equal positions in the sorted list.
+        let mut j = i + 1;
+        while j < ends.len() && ends[j].0.distance(ends[i].0) < NODE_TOLERANCE_M {
+            j += 1;
+        }
+        let node = ends[i].0;
+        let mut angles: Vec<f64> = ends[i..j].iter().map(|e| e.1).collect();
+        // A wall that ends against the body of another wall (a T joint the editor did not
+        // cut) is not a free end: the other wall passes through the node in both directions.
+        for s in segments {
+            if passes_through(s, node) {
+                let d = s.b - s.a;
+                angles.push(d.y.atan2(d.x).rem_euclid(std::f64::consts::TAU));
+                angles.push((-d.y).atan2(-d.x).rem_euclid(std::f64::consts::TAU));
+            }
+        }
+        angles.sort_by(f64::total_cmp);
+        angles.dedup_by(|a, b| (*a - *b).abs() < FACE_TOLERANCE_RAD);
+        // Directions just below 2 pi and just above 0 are the same direction.
+        if angles.len() > 1
+            && angles[0] + std::f64::consts::TAU - angles[angles.len() - 1] < FACE_TOLERANCE_RAD
+        {
+            angles.pop();
+        }
+        let count = angles.len();
+        for (k, &a0) in angles.iter().enumerate() {
+            let a1 = angles[(k + 1) % count];
+            let sector = if count == 1 {
+                std::f64::consts::TAU
+            } else {
+                (a1 - a0).rem_euclid(std::f64::consts::TAU)
+            };
+            if sector > std::f64::consts::PI + 1e-9 {
+                wedges.push(Wedge {
+                    point: node,
+                    theta0_rad: a0,
+                    n: sector / std::f64::consts::PI,
+                });
+            }
+        }
+        i = j;
+    }
+    wedges
+}
+
+/// True when `p` lies on `seg` strictly between its ends (within [`NODE_TOLERANCE_M`]).
+fn passes_through(seg: &Segment, p: DVec2) -> bool {
+    let e = seg.b - seg.a;
+    let len = e.length();
+    if len < EPS {
+        return false;
+    }
+    let along = (p - seg.a).dot(e) / len;
+    let off = (e.x * (p.y - seg.a.y) - e.y * (p.x - seg.a.x)).abs() / len;
+    off < NODE_TOLERANCE_M && along > NODE_TOLERANCE_M && along < len - NODE_TOLERANCE_M
 }
 
 fn bounds(segments: &[Segment]) -> (DVec2, DVec2) {
@@ -395,5 +515,67 @@ mod tests {
         assert!(s.is_empty());
         let mut out = Vec::new();
         s.candidates(DVec2::ZERO, DVec2::ONE, &mut out);
+        assert!(s.wedges().is_empty());
+    }
+
+    /// A wall from `(ax, ay)` to `(bx, by)`.
+    type W = ((f64, f64), (f64, f64));
+
+    fn scene_of(walls: &[W]) -> Scene {
+        let mut prj = wavemap_core::model::Project::new("w");
+        let f = prj.add_floor("f", 0.0, Material::Brick).expect("floor");
+        for &((ax, ay), (bx, by)) in walls {
+            prj.add_wall(
+                f,
+                DVec2::new(ax, ay),
+                DVec2::new(bx, by),
+                Material::Brick,
+                12.0,
+            )
+            .expect("wall");
+        }
+        Scene::compile(prj.floor(f).expect("floor"))
+    }
+
+    #[test]
+    fn free_wall_has_two_half_plane_wedges() {
+        let s = scene_of(&[((0.0, 0.0), (4.0, 0.0))]);
+        let w = s.wedges();
+        assert_eq!(w.len(), 2);
+        assert!(w.iter().all(|w| (w.n - 2.0).abs() < 1e-12));
+        // The wedge at the origin starts its sector along the wall (+X): a point above the
+        // wall is at 90 degrees, a point on the wall itself is on a face.
+        let at_origin = w.iter().find(|w| w.point == DVec2::ZERO).expect("wedge");
+        let phi = at_origin.angle_to(DVec2::new(0.0, 1.0)).expect("inside");
+        assert!((phi - std::f64::consts::FRAC_PI_2).abs() < 1e-12);
+        assert!(at_origin.angle_to(DVec2::new(2.0, 0.0)).is_none());
+        assert!(at_origin.angle_to(DVec2::ZERO).is_none());
+    }
+
+    #[test]
+    fn right_angle_corner_diffracts_on_the_outer_side_only() {
+        let s = scene_of(&[((0.0, 0.0), (4.0, 0.0)), ((0.0, 0.0), (0.0, 4.0))]);
+        let corner: Vec<_> = s
+            .wedges()
+            .iter()
+            .filter(|w| w.point == DVec2::ZERO)
+            .collect();
+        assert_eq!(corner.len(), 1);
+        assert!((corner[0].n - 1.5).abs() < 1e-12);
+        // Inside the 90 degree corner nothing diffracts; outside (third quadrant) it does.
+        assert!(corner[0].angle_to(DVec2::new(1.0, 1.0)).is_none());
+        assert!(corner[0].angle_to(DVec2::new(-1.0, -1.0)).is_some());
+        assert_eq!(s.wedges().len(), 3, "two free ends and the corner");
+    }
+
+    #[test]
+    fn straight_joint_and_t_joint_do_not_diffract() {
+        let straight = scene_of(&[((0.0, 0.0), (2.0, 0.0)), ((2.0, 0.0), (4.0, 0.0))]);
+        assert_eq!(straight.wedges().len(), 2, "only the two far ends");
+        // The stub ends against the body of the long wall, which is not cut at (2, 0): the
+        // node sees three directions (90 + 90 + 180 degrees), so it is not a free end.
+        let t = scene_of(&[((0.0, 0.0), (4.0, 0.0)), ((2.0, 0.0), (2.0, 3.0))]);
+        assert!(t.wedges().iter().all(|w| w.point != DVec2::new(2.0, 0.0)));
+        assert_eq!(t.wedges().len(), 3, "the three free ends");
     }
 }

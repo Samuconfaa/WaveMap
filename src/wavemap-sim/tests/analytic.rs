@@ -66,8 +66,12 @@ fn t16_exponent_three_adds_ten_db_at_10_m() {
     assert!((base - n3 - 10.0).abs() < 1e-9, "{base} {n3}");
 }
 
+/// A wall across the path at `x = 2.5`. Direct path only: these tests check the wall loss
+/// formula, and the wall's free ends would otherwise add diffracted rays.
 fn with_wall(material: Material, thickness_cm: f64) -> (Project, FloorId) {
     let (mut prj, f) = open_air();
+    prj.settings.max_reflection_order = 0;
+    prj.settings.max_diffraction_order = 0;
     prj.add_wall(f, v(2.5, -5.0), v(2.5, 5.0), material, thickness_cm)
         .expect("wall");
     (prj, f)
@@ -124,6 +128,7 @@ fn t12_changed_table_value_is_used() {
 fn open_door_does_not_attenuate_but_closed_one_does() {
     let mut prj = apartment_2br();
     prj.settings.max_reflection_order = 0; // direct path only
+    prj.settings.max_diffraction_order = 0;
     let f = prj.floors[0].id;
     // First door: wall x = 6, offset 1.5..2.4 -> y = 1.95 is in the middle.
     let router = prj.routers[0].id;
@@ -204,6 +209,7 @@ fn t24_tie_goes_to_the_lowest_index() {
 fn t25_other_floor_adds_slab_loss_and_3d_distance() {
     let mut prj = townhouse_2floor();
     prj.settings.max_reflection_order = 0; // direct path only
+    prj.settings.max_diffraction_order = 0;
     let ground = prj.floors[0].id;
     let upper = prj.floors[1].id;
     // Router: ground floor (2, 3), 1.5 m high -> z = 1.5. Receiver: upper floor, 1.0 m above

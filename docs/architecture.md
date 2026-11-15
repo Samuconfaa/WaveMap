@@ -172,17 +172,50 @@ ospiterà i percorsi diffratti (it-08). La potenza di un raggio usa la lunghezza
 distanza e la direzione della prima tratta per il pattern d'antenna.
 
 ### Diffrazione (UTD con diffrazione multipla)
-Gli spigoli sono gli estremi dei segmenti (wedge). Un'estremità libera è un semipiano (`n = 2`); uno spigolo
-condiviso tra due muri usa l'angolo di cuneo reale. Il contributo diffratto usa il coefficiente di diffrazione di
-Kouyoumjian-Pathak con funzione di transizione `F(X)` (approssimata con formula chiusa a tratti) e il fattore
-di divergenza dell'onda sferica; è applicata la perdita di trasmissione dei muri attraversati dalle tratte.
-Percorsi con fino a `D` diffrazioni in sequenza (default 2, configurabile 0-3), cercati sul grafo di visibilità
-router → spigoli → ricevitore. Semplificazioni dichiarate: le facce del cuneo sono trattate come perfettamente
-conduttrici per `D`; i muri hanno spessore trascurabile ai fini della diffrazione (si diffrange sulla linea
-mediana); polarizzazione mediata; **nessun percorso misto** riflessione+diffrazione in v1.
+Gli spigoli (`scene::Wedge`) si ricavano dai nodi della pianta: per ogni nodo si ordinano le direzioni dei segmenti
+che vi arrivano (più le due direzioni di un muro che passa per il nodo senza esservi tagliato, il giunto a T) e ogni
+settore libero più ampio di 180° diventa un cuneo con angolo esterno `n·π`. Un'estremità libera (anche lo stipite
+di una porta aperta) è un semipiano (`n = 2`); l'angolo esterno di due muri a `α` ha `n = (2π − α)/π`; angoli interni,
+giunti a T e giunti diritti non diffrangono.
+
+Coefficiente di Kouyoumjian-Pathak in 2D (incidenza normale allo spigolo): somma dei quattro termini
+`cot((π ± β)/2n) · F(kL·a±(β))` con `β = φ ∓ φ'` e `L = s·s'/(s + s')`. La funzione di transizione `F(X)` è calcolata
+a tratti in forma chiusa: serie di potenze dell'integrale di Fresnel per `X < 12`, sviluppo asintotico oltre (errore
+< 1e-4, verificato contro una quadratura indipendente). Ai confini d'ombra e di riflessione si usa la forma limite
+`cot·F → ± n·√(2πkL)·e^{jπ/4}` invece del rapporto `∞·0`. La polarizzazione è mediata in potenza:
+`|D|² = (|S₁|² + |S₂|²)/(8π n² k)`, dove `S₁`, `S₂` sono le somme dei termini per `φ − φ'` e `φ + φ'`.
+
+Perdita di uno spigolo rispetto allo spazio libero sull'intera lunghezza del percorso:
+`L_diff = −10·log10(|D|² · (S + s)/(S·s))`, con `S` la lunghezza percorsa prima dello spigolo e `s` la tratta successiva;
+il prodotto su più spigoli dà un unico fattore di divergenza sferico. Al confine d'ombra di un semipiano vale
+≈ 6 dB (metà del campo), continuo attraversando il confine (T20). Il raggio diffratto entra nella stessa formula dei
+raggi diretti e riflessi (`Path` con `PathKind::Diffraction(n)`, perdita in `extra_loss_db`), con la perdita di
+trasmissione dei muri attraversati dalle tratte.
+
+Ricerca dei percorsi (`diffraction::DiffractionGraph`): il grafo spigolo → spigolo (ognuno nel settore esterno
+dell'altro) si calcola una volta per scena; per ogni ricevitore una visita in profondità (spigoli in ordine di
+indice, nessuno spigolo ripetuto) costruisce le catene `router → spigolo₁ → … → spigolo_D → ricevitore` fino a
+`D` diffrazioni (`SimSettings::max_diffraction_order`, default 2, intervallo 0-3). Una catena si abbandona appena il
+limite superiore della sua potenza (distanza percorsa, muri e diffrazioni già accumulati) scende sotto −110 dBm:
+le perdite crescono soltanto, quindi la potatura non perde raggi validi.
+
+Semplificazioni dichiarate:
+- facce del cuneo perfettamente conduttrici e di spessore nullo (si diffrange sulla linea mediana del muro);
+- polarizzazione mediata in potenza;
+- per più spigoli l'onda incidente sullo spigolo `i` è trattata come sferica dal router (`S` = lunghezza cumulata),
+  euristica comune nei ray tracer;
+- la perdita di uno spigolo non è mai negativa (un raggio diffratto non supera lo spazio libero);
+- **nessun percorso misto** riflessione+diffrazione in v1 (D8);
+- le tratte non sono escluse dai muri: li attraversano pagando la perdita di trasmissione.
+- conseguenza visibile: la potenza **totale** ha un gradino sul confine d'ombra di uno spigolo. Il raggio diretto
+  non si annulla nell'ombra ma attraversa il muro con la sua perdita di trasmissione, e la somma è incoerente, quindi
+  la compensazione esatta dell'UTD (campo geometrico + diffratto) non avviene; il solo raggio diffratto è continuo
+  (T20). Lo stesso vale per i confini delle riflessioni, perché non ci sono percorsi misti (D8).
+
+Fonti: R. G. Kouyoumjian, P. H. Pathak, Proc. IEEE 62(11), 1974; ITU-R P.2040. Implementazione originale.
 
 ### Combinazione dei raggi
-Somma **incoerente** delle potenze in mW (in `f64`), nessun fading veloce. Si scartano i raggi sotto −110 dBm (diretto compreso: senza raggi sopra soglia la cella vale −200 dBm) e si
+Somma **incoerente** delle potenze in mW (in `f64`), nessun fading veloce, nell'ordine diretto → riflessi → diffratti. Si scartano i raggi sotto −110 dBm (diretto compreso: senza raggi sopra soglia la cella vale −200 dBm) e si
 tengono al massimo i 64 più forti per cella e per router (`combine::combine_rays`). L'ordine di somma è fisso (per tipo e per indice) per garantire il
 determinismo.
 
