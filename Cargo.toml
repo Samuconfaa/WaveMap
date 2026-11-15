@@ -1,0 +1,21 @@
+[workspace]
+resolver = "3"
+members = ["src/wavemap-core", "src/wavemap-sim", "src/wavemap-app"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+rust-version = "1.85"
+authors = ["WaveMap RF contributors"]
+
+[workspace.dependencies]
+wavemap-core = { path = "src/wavemap-core" }
+wavemap-sim = { path = "src/wavemap-sim" }
+eframe = { version = "0.37", default-features = false, features = ["default_fonts", "glow", "wayland", "x11"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
