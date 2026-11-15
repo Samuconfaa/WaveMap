@@ -7,9 +7,10 @@ use eframe::egui::{
     self, Align2, Context, Key, KeyboardShortcut, Modifiers, RichText, ViewportCommand,
 };
 use wavemap_core::router_db::default_user_db_path;
-use wavemap_core::{PersistError, RouterCatalog, load_project, save_project};
+use wavemap_core::{Band, PersistError, RouterCatalog, load_project, save_project};
 
 use crate::i18n::t;
+use crate::jobs::SimRunner;
 use crate::state::{AppState, Selection, UserError};
 use crate::ui::canvas::{self, Editor};
 use crate::ui::panels::routers::{self, RoutersUi};
@@ -34,6 +35,8 @@ pub struct WaveMapApp {
     last_title: String,
     show_validation: bool,
     routers_ui: RoutersUi,
+    sim: SimRunner,
+    band: Band,
 }
 
 impl Default for WaveMapApp {
@@ -61,6 +64,8 @@ impl Default for WaveMapApp {
             last_title: String::new(),
             show_validation: true,
             routers_ui: RoutersUi::default(),
+            sim: SimRunner::default(),
+            band: Band::Ghz2_4,
         }
     }
 }
@@ -305,7 +310,43 @@ impl WaveMapApp {
             if ui.button(t("view.fit")).clicked() {
                 self.editor.view.needs_fit = true;
             }
+            ui.separator();
+            self.simulation_controls(ui);
         });
+    }
+
+    /// Band selector, Simulate / Cancel button and progress.
+    fn simulation_controls(&mut self, ui: &mut egui::Ui) {
+        let running = self.sim.is_running();
+        ui.add_enabled_ui(!running, |ui| {
+            ui.label(t("sim.band"));
+            for (band, key) in [(Band::Ghz2_4, "sim.band.2_4"), (Band::Ghz5, "sim.band.5")] {
+                ui.selectable_value(&mut self.band, band, t(key));
+            }
+        });
+        if running {
+            if ui.button(t("sim.cancel")).clicked() {
+                self.sim.cancel();
+            }
+            let p = self.sim.progress().unwrap_or(0.0);
+            ui.add(egui::ProgressBar::new(p).desired_width(140.0).text(format!(
+                "{} {:.0}%",
+                t("sim.running"),
+                p * 100.0
+            )));
+        } else {
+            if ui.button(t("sim.run")).clicked() {
+                if let Err(e) = self.sim.start(&self.state, self.band) {
+                    self.state.error = Some(UserError {
+                        key: e.i18n_key(),
+                        detail: e.to_string(),
+                    });
+                }
+            }
+            if self.sim.has_result_for(self.state.floor) && ui.button(t("sim.clear")).clicked() {
+                self.sim.clear();
+            }
+        }
     }
 
     fn status_bar(&self, ui: &mut egui::Ui) {
@@ -318,6 +359,16 @@ impl WaveMapApp {
             ui.label(t(self.editor.tools.tool.hint_key()));
             ui.separator();
             ui.label(t("status.accuracy"));
+            if self.sim.has_result_for(self.state.floor) {
+                ui.separator();
+                if self.sim.is_stale(self.state.revision()) {
+                    ui.label(
+                        RichText::new(t("sim.stale")).color(egui::Color32::from_rgb(220, 160, 30)),
+                    );
+                } else {
+                    ui.label(t("sim.debug_note"));
+                }
+            }
         });
     }
 
@@ -413,6 +464,19 @@ impl eframe::App for WaveMapApp {
         }
 
         self.handle_shortcuts(&ctx);
+
+        if let Some(e) = self.sim.poll() {
+            self.state.error = Some(UserError {
+                key: e.i18n_key(),
+                detail: e.to_string(),
+            });
+        }
+        if self.sim.is_running() {
+            ctx.request_repaint_after(std::time::Duration::from_millis(33));
+        }
+        self.editor.result_layer = self
+            .sim
+            .layer(&ctx, self.state.floor, self.state.revision());
 
         egui::Panel::top("menu_bar").show(ui, |ui| self.menu_bar(ui));
         egui::Panel::top("toolbar").show(ui, |ui| self.toolbar(ui));

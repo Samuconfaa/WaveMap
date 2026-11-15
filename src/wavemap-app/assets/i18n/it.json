@@ -140,5 +140,21 @@
   "error.router_db": "Impossibile salvare il catalogo dei router",
   "error.router_db_warning": "Alcune voci del catalogo router sono state ignorate",
   "view.advanced": "Modalità avanzata (parametri RF)",
-  "prop.position": "Posizione"
+  "prop.position": "Posizione",
+  "sim.run": "Simula",
+  "sim.cancel": "Annulla simulazione",
+  "sim.running": "Simulazione in corso",
+  "sim.band": "Banda",
+  "sim.band.2_4": "2,4 GHz",
+  "sim.band.5": "5 GHz",
+  "sim.clear": "Nascondi risultato",
+  "sim.debug_note": "Vista provvisoria in scala di grigi (più chiaro = segnale più forte). Non è la mappa finale.",
+  "sim.stale": "Risultato non aggiornato: la pianta è cambiata dopo la simulazione.",
+  "sim.err.cancelled": "Simulazione annullata",
+  "sim.err.no_routers": "Aggiungi almeno un router prima di simulare",
+  "sim.err.empty_floor": "Il piano non ha muri: disegna almeno una stanza prima di simulare",
+  "sim.err.floor_not_found": "Piano non trovato",
+  "sim.err.grid_too_large": "L'area è troppo grande per la risoluzione scelta",
+  "sim.err.invalid": "Parametri di simulazione non validi",
+  "sim.err.worker_lost": "La simulazione si è interrotta in modo imprevisto"
 }

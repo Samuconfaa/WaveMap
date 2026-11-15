@@ -108,6 +108,8 @@ pub struct Editor {
     pub wall_thickness_cm: f64,
     /// Last pointer position in world metres (for the status bar).
     pub pointer_m: Option<DVec2>,
+    /// Simulation result to draw under the walls (set by the app each frame).
+    pub result_layer: Option<crate::jobs::ResultLayer>,
 }
 
 impl Default for Editor {
@@ -120,6 +122,7 @@ impl Default for Editor {
             wall_material: Material::Brick,
             wall_thickness_cm: Material::Brick.default_thickness_cm(),
             pointer_m: None,
+            result_layer: None,
         }
     }
 }
@@ -625,6 +628,18 @@ fn draw_plan(
     let view = &ed.view;
     if ed.show_grid {
         draw_grid(ui, painter, rect, view);
+    }
+    if let Some(layer) = ed.result_layer {
+        let r = Rect::from_two_pos(
+            view.to_screen(rect, layer.origin),
+            view.to_screen(rect, layer.origin + layer.size_m),
+        );
+        painter.image(
+            layer.texture,
+            r,
+            Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0)),
+            Color32::WHITE,
+        );
     }
     let accent = ui.visuals().selection.bg_fill;
 
