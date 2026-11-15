@@ -16,19 +16,19 @@ Valori analitici di riferimento (default: 2.45 GHz / 5.50 GHz, `n = 2`, TX 20 dB
 
 | ID | Area | Caso di test | Passi | Risultato atteso | Tipo | Iter. | Esito | Note |
 |---|---|---|---|---|---|---|---|---|
-| T01 | Validazione | Muro di lunghezza zero | Creare un muro con estremi coincidenti | Errore "muro di lunghezza zero" con posizione | A | 02 | ⬜ | |
-| T02 | Validazione | Estremità libera (stanza non chiusa) | Quattro muri con un'estremità non collegata | Avviso con posizione; stanza non rilevata | A | 02 | ⬜ | EC-01 |
-| T03 | Validazione | Stanza di area zero | Ciclo di muri degenere (collineari) | Errore "stanza di dimensione zero" | A | 02 | ⬜ | |
-| T04 | Validazione | Router fuori dalla pianta | Router fuori dal riquadro dei muri | Errore bloccante con ID del router | A | 02 | ⬜ | EC-02 |
-| T05 | Validazione | Router dentro un muro | Router a distanza < spessore/2 dalla mediana | Errore bloccante | A | 02 | ⬜ | EC-02 |
-| T06 | Validazione | Muri duplicati o sovrapposti | Due muri identici | Avviso e proposta di unione | A | 02 | ⬜ | EC-09 |
-| T07 | Validazione | Apertura più larga del muro | Porta 2 m su muro di 1 m | Errore | A | 02 | ⬜ | EC-10 |
-| T08 | Validazione | Piano valido | Pianta di riferimento | Nessun errore, nessun avviso | A | 02 | ⬜ | |
-| T09 | Materiali | Tabella completa | Controllare 5 materiali × 2 bande | Nessun valore mancante, tutti finiti e ≥ 0 | A | 02 | ⬜ | |
+| T01 | Validazione | Muro di lunghezza zero | Creare un muro con estremi coincidenti | Errore "muro di lunghezza zero" con posizione | A | 02 | ✅ | `validation_cases::t01_zero_length_wall` |
+| T02 | Validazione | Estremità libera (stanza non chiusa) | Quattro muri con un'estremità non collegata | Avviso con posizione; stanza non rilevata | A | 02 | ✅ |EC-01 · `t02_free_end_warns_and_room_is_not_detected` |
+| T03 | Validazione | Stanza di area zero | Ciclo di muri degenere (collineari) | Errore "stanza di dimensione zero" | A | 02 | ✅ | `t03_degenerate_room_is_an_error` (cicli collineari e stanza < 0,25 m²) |
+| T04 | Validazione | Router fuori dalla pianta | Router fuori dal riquadro dei muri | Errore bloccante con ID del router | A | 02 | ✅ |EC-02 · `t04_router_outside_footprint` |
+| T05 | Validazione | Router dentro un muro | Router a distanza < spessore/2 dalla mediana | Errore bloccante | A | 02 | ✅ |EC-02 · `t05_router_inside_wall` |
+| T06 | Validazione | Muri duplicati o sovrapposti | Due muri identici | Avviso e proposta di unione | A | 02 | ✅ |EC-09 · `t06_duplicate_walls_warn` |
+| T07 | Validazione | Apertura più larga del muro | Porta 2 m su muro di 1 m | Errore | A | 02 | ✅ |EC-10 · `t07_opening_wider_than_wall` |
+| T08 | Validazione | Piano valido | Pianta di riferimento | Nessun errore, nessun avviso | A | 02 | ✅ | `t08_reference_plan_is_valid` (`fixtures::apartment_2br`) |
+| T09 | Materiali | Tabella completa | Controllare 5 materiali × 2 bande | Nessun valore mancante, tutti finiti e ≥ 0 | A | 02 | ✅ | `materials::t09_default_tables_are_complete_and_valid` |
 | T10 | Materiali | Perdita = dB/cm × spessore / cosθ | Muro 10 cm, 0.30 dB/cm, incidenza normale | 3.0 dB | A | 06 | ⬜ | |
 | T11 | Materiali | Limite di obliquità | Raggio radente (cosθ → 0) | Fattore limitato a 5 (cos min 0.2) | A | 06 | ⬜ | |
 | T12 | Materiali | Override della tabella | Modificare dB/cm del cartongesso | La simulazione usa il nuovo valore | A | 06 | ⬜ | |
-| T13 | Materiali | Valori non validi | Attenuazione negativa o NaN | Rifiutato con messaggio | A | 02 | ⬜ | EC-12 |
+| T13 | Materiali | Valori non validi | Attenuazione negativa o NaN | Rifiutato con messaggio | A | 02 | ✅ |EC-12 · `materials::t13_invalid_values_are_rejected`, `t13_invalid_parameters_are_reported_by_project_validation` |
 | T14 | Propagazione | Free-space 2.4 GHz a 5 m | Nessun muro, `n = 2` | −31.2 dBm ±0.1 | A | 06 | ⬜ | |
 | T15 | Propagazione | Free-space 5 GHz a 5 m | Nessun muro, `n = 2` | −38.3 dBm ±0.1 | A | 06 | ⬜ | |
 | T16 | Propagazione | Esponente di perdita | `n = 3` a 10 m | Variazione = 10·(3−2)·log10(10) = 10 dB rispetto a `n = 2` | A | 06 | ⬜ | |
@@ -100,13 +100,13 @@ Valori analitici di riferimento (default: 2.45 GHz / 5.50 GHz, `n = 2`, TX 20 dB
 | E07 | Annullamento durante la simulazione | A | ⬜ | T38 |
 | E08 | Modifica della pianta durante la simulazione | M | ⬜ | Risultati marcati "non aggiornati" |
 | E09 | Router con parametri zero nel DB | A | ⬜ | T48 |
-| E10 | Muro di spessore zero o negativo | A | ⬜ | Rifiutato |
+| E10 | Muro di spessore zero o negativo | A | ✅ | Rifiutato da `Project::add_wall` e segnalato da validazione (`e10_*`) |
 | E11 | Soglia zone morte fuori intervallo | A | ⬜ | Limitata o rifiutata |
 | E12 | Griglia più fine di 0.05 m | A | ⬜ | Rifiutata (limite memoria/tempo) |
 | E13 | Porta aperta tra due stanze | A | ⬜ | Nessuna attenuazione, diffrazione agli stipiti |
 | E14 | Più router quasi alla stessa potenza | A | ⬜ | Scelta deterministica (indice minore) |
 | E15 | Proprietà (proptest): round-trip JSON | A | ⬜ | |
-| E16 | Proprietà (proptest): geometria (distanza, intersezione) | A | ⬜ | |
+| E16 | Proprietà (proptest): geometria (distanza, intersezione) | A | ✅ | `geometry::tests::e16_*` (3 proprietà) |
 | E17 | Posizione ricevitore su un muro | A | ⬜ | Nessun crash; valore finito |
 | E18 | File di progetto con valori non finiti | A | ⬜ | Rifiutato |
 
