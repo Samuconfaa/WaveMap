@@ -20,8 +20,8 @@ use wavemap_core::Material;
 
 use crate::scene::{Scene, Segment};
 
-/// Largest number of vertices of a path (source, up to 4 inner points, receiver). Room for the
-/// diffraction paths of it-08.
+/// Largest number of vertices of a path (source, up to 4 inner points, receiver): room for
+/// three diffractions.
 pub const MAX_VERTICES: usize = 6;
 /// Highest reflection order supported.
 pub const MAX_ORDER: u8 = 2;
@@ -35,6 +35,8 @@ const END_TOLERANCE_M: f64 = 1e-6;
 pub enum PathKind {
     /// Specular reflections, `n` of them (1 or 2).
     Reflection(u8),
+    /// Diffractions, `n` of them (1 to 3), see [`crate::diffraction`].
+    Diffraction(u8),
 }
 
 /// A polyline from the router to the receiver, with the losses that are not distance or walls.
@@ -44,12 +46,12 @@ pub struct Path {
     pub kind: PathKind,
     vertices: [DVec2; MAX_VERTICES],
     len: u8,
-    /// Sum of the reflection losses along the path (dB).
+    /// Sum of the reflection or diffraction losses along the path (dB).
     pub extra_loss_db: f64,
 }
 
 impl Path {
-    fn new(kind: PathKind, points: &[DVec2], extra_loss_db: f64) -> Self {
+    pub(crate) fn new(kind: PathKind, points: &[DVec2], extra_loss_db: f64) -> Self {
         let mut vertices = [DVec2::ZERO; MAX_VERTICES];
         let n = points.len().min(MAX_VERTICES);
         vertices[..n].copy_from_slice(&points[..n]);
