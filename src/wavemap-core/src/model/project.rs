@@ -331,6 +331,27 @@ impl Project {
         self.floors.iter_mut().find(|f| f.id == id)
     }
 
+    /// Router by id.
+    pub fn router(&self, id: RouterId) -> Option<&RouterInstance> {
+        self.routers.iter().find(|r| r.id == id)
+    }
+
+    /// Removes a router. Returns `false` if it does not exist.
+    pub fn remove_router(&mut self, id: RouterId) -> bool {
+        let before = self.routers.len();
+        self.routers.retain(|r| r.id != id);
+        self.routers.len() != before
+    }
+
+    /// Moves a router to another floor, keeping its position on the plan.
+    pub fn move_router_to_floor(&mut self, id: RouterId, floor: FloorId) -> Result<(), CoreError> {
+        self.floor_mut(floor)?;
+        if let Some(r) = self.routers.iter_mut().find(|r| r.id == id) {
+            r.floor = floor;
+        }
+        Ok(())
+    }
+
     /// Places a router. The spec is copied into the instance (snapshot).
     pub fn add_router(
         &mut self,
@@ -394,6 +415,21 @@ mod tests {
             .unwrap();
         assert!(prj.remove_floor(f));
         assert!(prj.routers.is_empty() && prj.floors.is_empty());
+    }
+
+    #[test]
+    fn routers_can_be_removed_and_moved_between_floors() {
+        let mut prj = Project::new("t");
+        let f0 = prj.add_floor("G", 0.0, Material::Brick).unwrap();
+        let f1 = prj.add_floor("1", 3.0, Material::Brick).unwrap();
+        let r = prj
+            .add_router(f0, "r", p(1.0, 1.0), 1.0, 0.0, RouterSpec::generic())
+            .unwrap();
+        prj.move_router_to_floor(r, f1).unwrap();
+        assert_eq!(prj.router(r).unwrap().floor, f1);
+        assert!(prj.check_integrity().is_ok());
+        assert!(prj.remove_router(r));
+        assert!(!prj.remove_router(r));
     }
 
     fn p(x: f64, y: f64) -> DVec2 {
