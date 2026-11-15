@@ -8,6 +8,11 @@
 /// sensitivity, and representable in `f32`.
 pub const NO_SIGNAL_DBM: f64 = -200.0;
 
+/// Rays weaker than this are discarded before summing (dBm).
+pub const MIN_RAY_DBM: f64 = -110.0;
+/// At most this many rays contribute to one cell and router; the strongest are kept.
+pub const MAX_RAYS: usize = 64;
+
 /// Converts dBm to milliwatts.
 pub fn dbm_to_mw(dbm: f64) -> f64 {
     10f64.powf(dbm / 10.0)
@@ -25,6 +30,23 @@ pub fn mw_to_dbm(mw: f64) -> f64 {
 /// Incoherent sum of several powers given in dBm (summed in mW, in slice order).
 pub fn sum_dbm(values: &[f64]) -> f64 {
     let mw: f64 = values.iter().map(|&v| dbm_to_mw(v)).sum();
+    mw_to_dbm(mw)
+}
+
+/// Incoherent sum of the rays of one router at one cell. Rays below [`MIN_RAY_DBM`] (and NaN)
+/// are dropped; when more than [`MAX_RAYS`] remain, the strongest are kept (ties: lowest index).
+/// The surviving rays are summed in their input order, so the result is deterministic.
+/// Returns [`NO_SIGNAL_DBM`] when nothing survives.
+pub fn combine_rays(rays: &[f64]) -> f64 {
+    let mut keep: Vec<usize> = (0..rays.len())
+        .filter(|&i| rays[i] >= MIN_RAY_DBM)
+        .collect();
+    if keep.len() > MAX_RAYS {
+        keep.sort_by(|&a, &b| rays[b].total_cmp(&rays[a]).then(a.cmp(&b)));
+        keep.truncate(MAX_RAYS);
+        keep.sort_unstable();
+    }
+    let mw: f64 = keep.iter().map(|&i| dbm_to_mw(rays[i])).sum();
     mw_to_dbm(mw)
 }
 
@@ -59,6 +81,19 @@ mod tests {
     fn two_equal_powers_add_3_db() {
         let s = sum_dbm(&[-50.0, -50.0]);
         assert!((s - (-50.0 + 10.0 * 2f64.log10())).abs() < 1e-9);
+    }
+
+    #[test]
+    fn combine_drops_weak_rays_and_caps_the_count() {
+        assert_eq!(combine_rays(&[-120.0, f64::NAN]), NO_SIGNAL_DBM);
+        assert!((combine_rays(&[-50.0, -120.0]) - (-50.0)).abs() < 1e-9);
+        let many = vec![-60.0; MAX_RAYS + 10];
+        let expect = -60.0 + 10.0 * (MAX_RAYS as f64).log10();
+        assert!((combine_rays(&many) - expect).abs() < 1e-9);
+        let mut mixed = vec![-90.0; MAX_RAYS];
+        mixed.push(-50.0);
+        let c = combine_rays(&mixed);
+        assert!(c > -50.0 && c < -49.0, "{c}");
     }
 
     #[test]
