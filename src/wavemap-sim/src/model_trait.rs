@@ -6,7 +6,7 @@
 
 use glam::DVec2;
 use wavemap_core::error::ValidationError;
-use wavemap_core::model::{AntennaPattern, FloorId, Project, RouterId};
+use wavemap_core::model::{AntennaPattern, FloorId, Project, RouterId, WifiStandard};
 use wavemap_core::{AttenuationTable, Band, ReflectionTable, SimSettings, SlabTable};
 
 use crate::degrade::ProbeCost;
@@ -88,6 +88,12 @@ pub struct RouterSnapshot {
     pub pattern: AntennaPattern,
     /// Total loss of the slabs between this router and the target floor (dB).
     pub slab_loss_db: f64,
+    /// Wi-Fi standard (for the throughput estimate only).
+    pub standard: WifiStandard,
+    /// Number of antennas (for the throughput estimate only).
+    pub antennas: u8,
+    /// Configured channel width for the simulated band (for the throughput estimate only).
+    pub channel_width_mhz: u16,
 }
 
 /// Everything a model needs besides the geometry. Fields are public so tests and calibration
@@ -148,6 +154,9 @@ impl SimRequest {
                     slab_loss_db: slab_loss_db(&levels, r.floor, floor, |m| {
                         prj.slab.get_db(m, band)
                     }),
+                    standard: r.spec.standard,
+                    antennas: r.spec.antennas,
+                    channel_width_mhz: r.spec.channel_width_mhz.get(band),
                 })
             })
             .collect();
@@ -162,6 +171,14 @@ impl SimRequest {
             reflection: prj.reflection.clone(),
             slab: prj.slab.clone(),
         })
+    }
+
+    /// Throughput link of each router, indexed like [`SimRequest::routers`].
+    pub fn links(&self) -> Vec<crate::throughput::Link> {
+        self.routers
+            .iter()
+            .map(|r| crate::throughput::Link::of(r, self.band))
+            .collect()
     }
 }
 

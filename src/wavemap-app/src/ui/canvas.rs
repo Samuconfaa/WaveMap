@@ -110,6 +110,10 @@ pub struct Editor {
     pub pointer_m: Option<DVec2>,
     /// Simulation result to draw under the walls (set by the app each frame).
     pub result_layer: Option<crate::jobs::ResultLayer>,
+    /// Legend of the result (set by the app each frame).
+    pub legend: Option<crate::ui::legend::Legend>,
+    /// Screen rectangle of the canvas in the last frame (for the PNG export crop).
+    pub canvas_rect: Option<Rect>,
 }
 
 impl Default for Editor {
@@ -123,6 +127,8 @@ impl Default for Editor {
             wall_thickness_cm: Material::Brick.default_thickness_cm(),
             pointer_m: None,
             result_layer: None,
+            legend: None,
+            canvas_rect: None,
         }
     }
 }
@@ -182,6 +188,7 @@ pub fn show(ui: &mut Ui, ed: &mut Editor, state: &mut AppState) {
     let size = ui.available_size();
     let (response, painter) = ui.allocate_painter(size, Sense::click_and_drag());
     let rect = response.rect;
+    ed.canvas_rect = Some(rect);
     let Some(floor_id) = state.floor else {
         painter.text(
             rect.center(),
@@ -283,6 +290,9 @@ pub fn show(ui: &mut Ui, ed: &mut Editor, state: &mut AppState) {
     );
     draw_overlay(&painter, rect, ed, state, floor_id, &router_issues);
     draw_tool_preview(&painter, rect, ed, floor, pointer, tol_m);
+    if let (Some(legend), Some(layer)) = (&ed.legend, &ed.result_layer) {
+        crate::ui::legend::paint(&painter, rect, legend, layer.hatch);
+    }
     if ed.tools.wall_start.is_some() || !matches!(ed.tools.tool, Tool::Select) {
         // Keep the preview following the pointer even without clicks.
         ui.ctx().request_repaint();
@@ -629,19 +639,13 @@ fn draw_plan(
     if ed.show_grid {
         draw_grid(ui, painter, rect, view);
     }
-    if let Some(layer) = ed.result_layer {
-        let r = Rect::from_two_pos(
-            view.to_screen(rect, layer.origin),
-            view.to_screen(rect, layer.origin + layer.size_m),
-        );
-        painter.image(
-            layer.texture,
-            r,
-            Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0)),
-            Color32::WHITE,
-        );
+    if let Some(layer) = &ed.result_layer {
+        draw_result(painter, rect, view, layer);
     }
     let accent = ui.visuals().selection.bg_fill;
+    // Over a heatmap no fill may change its colours: rooms get only an outline when selected,
+    // and labels a dark halo to stay readable on every colour of the scale.
+    let over_result = ed.result_layer.is_some();
 
     // Rooms: faint fill (convex ones), outline, label.
     for (i, room) in detected.iter().enumerate() {
@@ -666,7 +670,11 @@ fn draw_plan(
         } else {
             Color32::from_rgba_unmultiplied(120, 120, 120, 14)
         };
-        if is_convex(&room.polygon) {
+        if over_result {
+            if selected {
+                painter.add(Shape::closed_line(pts.clone(), Stroke::new(2.5, accent)));
+            }
+        } else if is_convex(&room.polygon) {
             painter.add(Shape::convex_polygon(pts.clone(), fill, Stroke::NONE));
         } else if selected {
             painter.add(Shape::closed_line(pts.clone(), Stroke::new(2.0, accent)));
@@ -677,12 +685,32 @@ fn draw_plan(
         };
         let centroid = polygon_centroid(&room.polygon);
         let pos = view.to_screen(rect, centroid);
+        let text = format!("{label}\n{:.1} m²", room.area_m2);
+        let color = if over_result {
+            for d in [
+                Vec2::new(1.0, 1.0),
+                Vec2::new(-1.0, -1.0),
+                Vec2::new(1.0, -1.0),
+                Vec2::new(-1.0, 1.0),
+            ] {
+                painter.text(
+                    pos + d,
+                    Align2::CENTER_CENTER,
+                    &text,
+                    FontId::proportional(12.0),
+                    Color32::from_black_alpha(200),
+                );
+            }
+            Color32::WHITE
+        } else {
+            ui.visuals().text_color().gamma_multiply(0.7)
+        };
         painter.text(
             pos,
             Align2::CENTER_CENTER,
-            format!("{label}\n{:.1} m²", room.area_m2),
+            text,
             FontId::proportional(12.0),
-            ui.visuals().text_color().gamma_multiply(0.7),
+            color,
         );
     }
 
@@ -761,6 +789,40 @@ fn draw_plan(
             }
         }
     }
+}
+
+/// Heatmap (faded when stale) and dead-zone hatching. The hatching texture repeats in screen
+/// space, so its lines keep the same spacing at every zoom and join across cells.
+fn draw_result(painter: &egui::Painter, rect: Rect, view: &View, layer: &crate::jobs::ResultLayer) {
+    let r = Rect::from_two_pos(
+        view.to_screen(rect, layer.origin),
+        view.to_screen(rect, layer.origin + layer.size_m),
+    );
+    let tint = if layer.stale {
+        Color32::from_white_alpha(110)
+    } else {
+        Color32::WHITE
+    };
+    painter.image(
+        layer.texture,
+        r,
+        Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0)),
+        tint,
+    );
+    let tile = crate::results::HATCH_TILE_PX as f32;
+    let mut mesh = egui::Mesh::with_texture(layer.hatch);
+    for &(lo, hi) in layer.dead.iter() {
+        let q = Rect::from_two_pos(view.to_screen(rect, lo), view.to_screen(rect, hi));
+        if !q.intersects(rect) {
+            continue;
+        }
+        let uv = Rect::from_min_max(
+            (q.min.to_vec2() / tile).to_pos2(),
+            (q.max.to_vec2() / tile).to_pos2(),
+        );
+        mesh.add_rect_with_uv(q, uv, tint);
+    }
+    painter.add(Shape::mesh(mesh));
 }
 
 fn polygon_centroid(poly: &[DVec2]) -> DVec2 {

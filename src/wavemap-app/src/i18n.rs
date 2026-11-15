@@ -193,6 +193,55 @@ mod tests {
         }
     }
 
+    /// Every literal key passed to `t("...")` in the app sources exists in both languages.
+    #[test]
+    fn every_literal_key_in_the_sources_is_translated() {
+        fn visit(dir: &std::path::Path, out: &mut Vec<String>) {
+            for e in std::fs::read_dir(dir).expect("src dir") {
+                let p = e.expect("entry").path();
+                if p.is_dir() {
+                    visit(&p, out);
+                } else if p.extension().is_some_and(|x| x == "rs")
+                    // This file's own tests use a made-up key on purpose.
+                    && p.file_name().is_some_and(|n| n != "i18n.rs")
+                {
+                    out.push(std::fs::read_to_string(&p).expect("source"));
+                }
+            }
+        }
+        let mut sources = Vec::new();
+        visit(
+            &std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src"),
+            &mut sources,
+        );
+        let tb = tables();
+        let mut checked = 0;
+        for src in &sources {
+            for (i, _) in src.match_indices("t(\"") {
+                // Skip identifiers ending in `t`, e.g. `set(` or `get(`.
+                let prev = src[..i].chars().next_back();
+                if prev.is_some_and(|c| c.is_alphanumeric() || c == '_') {
+                    continue;
+                }
+                let rest = &src[i + 3..];
+                let Some(end) = rest.find('"') else { continue };
+                let key = &rest[..end];
+                let is_key = key.contains('.')
+                    && !key.starts_with('.')
+                    && key
+                        .chars()
+                        .all(|c| c.is_ascii_alphanumeric() || c == '.' || c == '_');
+                if !is_key {
+                    continue;
+                }
+                assert!(tb.it.contains_key(key), "missing it key {key}");
+                assert!(tb.en.contains_key(key), "missing en key {key}");
+                checked += 1;
+            }
+        }
+        assert!(checked > 100, "only {checked} keys found");
+    }
+
     #[test]
     fn locale_parsing() {
         assert_eq!(Lang::from_locale("en_US.UTF-8"), Some(Lang::En));

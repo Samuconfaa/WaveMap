@@ -2644,6 +2644,7 @@ version = "0.1.0"
 dependencies = [
  "eframe",
  "glam",
+ "png",
  "rfd",
  "serde",
  "serde_json",

@@ -9,11 +9,17 @@ use eframe::egui::{
 use wavemap_core::router_db::default_user_db_path;
 use wavemap_core::{Band, PersistError, RouterCatalog, load_project, save_project};
 
+use crate::export::{self, PendingShot, ShotPoll};
 use crate::i18n::t;
-use crate::jobs::{SimRunner, fill, quality_message};
+use crate::jobs::{CellInfo, SimRunner, fill};
+use crate::results::{ResultView, format_value};
 use crate::state::{AppState, Selection, UserError};
 use crate::ui::canvas::{self, Editor};
+use crate::ui::colormap::router_color;
+use crate::ui::legend::{Legend, LegendBody};
+use crate::ui::panels::results::{self, ResultsAction};
 use crate::ui::panels::routers::{self, RoutersUi};
+use crate::ui::panels::settings::{self, SettingsAction};
 use crate::ui::panels::{plan, validation};
 use crate::ui::tools::Tool;
 
@@ -37,6 +43,12 @@ pub struct WaveMapApp {
     routers_ui: RoutersUi,
     sim: SimRunner,
     band: Band,
+    view: ResultView,
+    shot: Option<PendingShot>,
+    /// Last export outcome, shown in the status bar.
+    notice: Option<String>,
+    /// Values of the result under the pointer (computed while preparing the frame).
+    probe: Option<CellInfo>,
 }
 
 impl Default for WaveMapApp {
@@ -66,11 +78,35 @@ impl Default for WaveMapApp {
             routers_ui: RoutersUi::default(),
             sim: SimRunner::default(),
             band: Band::Ghz2_4,
+            view: ResultView::default(),
+            shot: None,
+            notice: None,
+            probe: None,
         }
     }
 }
 
 const JSON_EXT: &str = "json";
+const PNG_EXT: &str = "png";
+
+/// Asks where to save an export with extension `ext`, suggesting `name`.
+fn save_dialog(name: &str, ext: &str) -> Option<PathBuf> {
+    let mut path = rfd::FileDialog::new()
+        .add_filter(ext.to_uppercase(), &[ext])
+        .set_file_name(format!("{name}.{ext}"))
+        .save_file()?;
+    if path.extension().is_none() {
+        path.set_extension(ext);
+    }
+    Some(path)
+}
+
+fn export_error(detail: String) -> UserError {
+    UserError {
+        key: "export.failed",
+        detail,
+    }
+}
 
 fn with_json_ext(mut p: PathBuf) -> PathBuf {
     if p.extension().is_none() {
@@ -347,17 +383,215 @@ impl WaveMapApp {
             ui.add(egui::ProgressBar::new(p).desired_width(220.0).text(text));
         } else {
             if ui.button(t("sim.run")).clicked() {
-                if let Err(e) = self.sim.start(&self.state, self.band) {
-                    self.state.error = Some(UserError {
-                        key: e.i18n_key(),
-                        detail: e.to_string(),
-                    });
-                }
-            }
-            if self.sim.has_result_for(self.state.floor) && ui.button(t("sim.clear")).clicked() {
-                self.sim.clear();
+                self.start_simulation();
             }
         }
+    }
+
+    fn start_simulation(&mut self) {
+        if let Err(e) = self.sim.start(&self.state, self.band) {
+            self.state.error = Some(UserError {
+                key: e.i18n_key(),
+                detail: e.to_string(),
+            });
+        }
+    }
+
+    // ---- results -----------------------------------------------------------------------
+
+    /// Base name of exported files: project, floor and band.
+    fn export_name(&self) -> String {
+        let floor = self
+            .state
+            .floor
+            .and_then(|f| self.state.project.floor(f))
+            .map(|f| f.name.clone())
+            .unwrap_or_default();
+        let band = match self.band {
+            Band::Ghz2_4 => "2.4GHz",
+            Band::Ghz5 => "5GHz",
+        };
+        format!("{} - {floor} - {band}", self.state.project.name)
+    }
+
+    fn results_action(&mut self, ctx: &Context, action: ResultsAction) {
+        match action {
+            ResultsAction::Simulate => self.start_simulation(),
+            ResultsAction::ExportPng => {
+                let (Some(rect), Some(path)) = (
+                    self.editor.canvas_rect,
+                    save_dialog(&self.export_name(), PNG_EXT),
+                ) else {
+                    return;
+                };
+                let (tx, rx) = std::sync::mpsc::channel();
+                ctx.request_screenshot(move |img| {
+                    let _ = tx.send(img);
+                });
+                self.shot = Some(PendingShot {
+                    path,
+                    rect,
+                    pixels_per_point: ctx.pixels_per_point(),
+                    rx,
+                    frames: 0,
+                });
+            }
+            ResultsAction::ExportPngSimple => {
+                if let Some(path) = save_dialog(&self.export_name(), PNG_EXT) {
+                    self.export_simple_png(&path, false);
+                }
+            }
+            ResultsAction::ExportJson => {
+                let Some(path) = save_dialog(&self.export_name(), JSON_EXT) else {
+                    return;
+                };
+                let Some(f) = self.sim.result_mut(self.state.floor, self.band) else {
+                    return;
+                };
+                let v = export::result_json(f, &self.state.project);
+                let r = serde_json::to_string_pretty(&v)
+                    .map_err(|e| e.to_string())
+                    .and_then(|text| std::fs::write(&path, text).map_err(|e| e.to_string()));
+                self.finish_export(&path, r);
+            }
+        }
+    }
+
+    fn export_simple_png(&mut self, path: &Path, fallback: bool) {
+        let Some(f) = self.sim.result_mut(self.state.floor, self.band) else {
+            return;
+        };
+        let img = export::simple_png_of(f, &self.state.project, self.view);
+        let r = export::write_png(path, &img);
+        self.finish_export(path, r);
+        if fallback && self.notice.is_some() {
+            self.notice = Some(format!("{} {}", t("export.fallback"), file_name(path)));
+        }
+    }
+
+    fn finish_export(&mut self, path: &Path, r: Result<(), String>) {
+        match r {
+            Ok(()) => {
+                self.notice = Some(fill(&t("export.saved"), &[("file", file_name(path))]));
+            }
+            Err(e) => self.state.error = Some(export_error(e)),
+        }
+    }
+
+    /// Completes a pending PNG screenshot (or falls back to the CPU export).
+    fn poll_screenshot(&mut self, ctx: &Context) {
+        let Some(shot) = &mut self.shot else { return };
+        match shot.poll() {
+            ShotPoll::Waiting => ctx.request_repaint(),
+            ShotPoll::Ready(img) => {
+                let path = shot.path.clone();
+                self.shot = None;
+                let r = export::write_png(&path, &img);
+                self.finish_export(&path, r);
+            }
+            ShotPoll::Unavailable => {
+                let path = shot.path.clone();
+                self.shot = None;
+                self.export_simple_png(&path, true);
+            }
+        }
+    }
+
+    fn settings_action(&mut self, action: SettingsAction) {
+        match action {
+            SettingsAction::ImportTable => {
+                let Some(path) = rfd::FileDialog::new()
+                    .add_filter("JSON", &[JSON_EXT])
+                    .pick_file()
+                else {
+                    return;
+                };
+                match settings::read_table(&path) {
+                    Ok(table) => {
+                        self.state.edit(|p| p.throughput = table);
+                    }
+                    Err(e) => self.state.error = Some(e),
+                }
+            }
+            SettingsAction::ExportTable => {
+                let Some(path) = save_dialog("throughput-table", JSON_EXT) else {
+                    return;
+                };
+                match settings::write_table(&path, &self.state.project.throughput) {
+                    Ok(()) => self.finish_export(&path, Ok(())),
+                    Err(e) => self.state.error = Some(e),
+                }
+            }
+        }
+    }
+
+    /// Legend of the shown result, or `None` without a result.
+    fn legend(&mut self) -> Option<Legend> {
+        let project = &self.state.project;
+        let floor_name = self
+            .state
+            .floor
+            .and_then(|f| project.floor(f))
+            .map(|f| f.name.clone())
+            .unwrap_or_default();
+        let f = self.sim.result_mut(self.state.floor, self.band)?;
+        let band = t(match self.band {
+            Band::Ghz2_4 => "sim.band.2_4",
+            Band::Ghz5 => "sim.band.5",
+        });
+        let body = match self.view {
+            ResultView::Router => LegendBody::Routers(
+                f.router_ids
+                    .iter()
+                    .enumerate()
+                    .filter_map(|(i, id)| {
+                        let r = project.router(*id)?;
+                        // Routers of other floors are listed only if they serve something.
+                        let serves = f.result.best_router.iter().any(|&b| usize::from(b) == i);
+                        (r.floor == f.result.floor || serves)
+                            .then(|| (r.name.clone(), router_color(i)))
+                    })
+                    .collect(),
+            ),
+            view => LegendBody::Gradient {
+                scale: f.scale(project, view),
+                view,
+            },
+        };
+        let title = t(match self.view {
+            ResultView::Power => "legend.power",
+            ResultView::Throughput => "legend.throughput",
+            ResultView::Router => "legend.router",
+        });
+        let mut notes = vec![(format!("{floor_name} · {band}"), false)];
+        if f.quality.is_degraded() {
+            notes.push((
+                fill(
+                    &t("legend.degraded"),
+                    &[("level", f.quality.level.index().to_string())],
+                ),
+                true,
+            ));
+        }
+        if f.is_stale() {
+            notes.push((t("legend.stale"), true));
+        }
+        notes.push((t("legend.accuracy"), false));
+        Some(Legend {
+            title,
+            body,
+            dead_label: fill(
+                &t("legend.dead"),
+                &[(
+                    "value",
+                    format_value(
+                        ResultView::Power,
+                        project.settings.dead_zone_threshold_dbm as f32,
+                    ),
+                )],
+            ),
+            notes,
+        })
     }
 
     fn status_bar(&self, ui: &mut egui::Ui) {
@@ -371,28 +605,34 @@ impl WaveMapApp {
             ui.separator();
             ui.label(t("status.accuracy"));
         });
-        if !self.sim.has_result_for(self.state.floor) {
+        // Second row, wrapping: values under the pointer, export outcome.
+        let probe = self.probe_text();
+        if probe.is_none() && self.notice.is_none() {
             return;
         }
-        // The result line has its own row and wraps: the quality warning must never be cut.
-        let warn_color = egui::Color32::from_rgb(220, 160, 30);
         ui.horizontal_wrapped(|ui| {
-            if let Some(q) = self.sim.quality_for(self.state.floor) {
-                let (msg, warn) = quality_message(q);
-                if warn {
-                    ui.label(RichText::new(msg).color(warn_color))
-                        .on_hover_text(t("sim.quality.hint"));
-                } else {
-                    ui.label(msg);
-                }
+            if let Some(p) = probe {
+                ui.monospace(p);
                 ui.separator();
             }
-            if self.sim.is_stale(self.state.revision()) {
-                ui.label(RichText::new(t("sim.stale")).color(warn_color));
-            } else {
-                ui.label(t("sim.debug_note"));
+            if let Some(n) = &self.notice {
+                ui.label(n);
             }
         });
+    }
+
+    /// "−52 dBm · 230 Mbps · Router 1" at the pointer, when a result is shown.
+    fn probe_text(&self) -> Option<String> {
+        let info = self.probe?;
+        let power = info
+            .power_dbm
+            .map_or_else(|| t("results.probe.none"), |v| format!("{v:.0} dBm"));
+        let router = info
+            .router
+            .and_then(|id| self.state.project.router(id))
+            .map(|r| r.name.clone())
+            .unwrap_or_default();
+        Some(format!("{power} · {:.0} Mbps · {router}", info.mbps))
     }
 
     fn dialogs(&mut self, ctx: &Context) {
@@ -497,9 +737,21 @@ impl eframe::App for WaveMapApp {
         if self.sim.is_running() {
             ctx.request_repaint_after(std::time::Duration::from_millis(33));
         }
-        self.editor.result_layer = self
-            .sim
-            .layer(&ctx, self.state.floor, self.state.revision());
+        self.poll_screenshot(&ctx);
+        self.sim.refresh(&self.state);
+        self.editor.result_layer = self.sim.layer(
+            &ctx,
+            &self.state.project,
+            self.state.floor,
+            self.band,
+            self.view,
+        );
+        self.editor.legend = self.legend();
+        self.probe = self.editor.pointer_m.and_then(|p| {
+            self.sim
+                .result_mut(self.state.floor, self.band)
+                .and_then(|f| f.probe(&self.state.project, p))
+        });
 
         egui::Panel::top("menu_bar").show(ui, |ui| self.menu_bar(ui));
         egui::Panel::top("toolbar").show(ui, |ui| self.toolbar(ui));
@@ -539,6 +791,33 @@ impl eframe::App for WaveMapApp {
                     plan::properties_panel(ui, &mut self.state);
                 });
             });
+        let mut results_action = None;
+        let mut settings_action = None;
+        egui::Panel::right("results")
+            .resizable(true)
+            .default_size(290.0)
+            .show(ui, |ui| {
+                egui::ScrollArea::vertical().show(ui, |ui| {
+                    results_action = results::show(
+                        ui,
+                        &mut self.state,
+                        &mut self.sim,
+                        &mut self.band,
+                        &mut self.view,
+                    );
+                    // RF parameters stay hidden until advanced mode (T63).
+                    if self.state.advanced {
+                        ui.separator();
+                        settings_action = settings::show(ui, &mut self.state);
+                    }
+                });
+            });
+        if let Some(a) = results_action {
+            self.results_action(&ctx, a);
+        }
+        if let Some(a) = settings_action {
+            self.settings_action(a);
+        }
         egui::CentralPanel::default().show(ui, |ui| {
             canvas::show(ui, &mut self.editor, &mut self.state);
         });

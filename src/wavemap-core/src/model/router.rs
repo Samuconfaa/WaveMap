@@ -20,6 +20,11 @@ pub enum WifiStandard {
     Be,
 }
 
+impl WifiStandard {
+    /// Every standard, oldest first.
+    pub const ALL: [Self; 4] = [Self::N, Self::Ac, Self::Ax, Self::Be];
+}
+
 /// Horizontal antenna radiation pattern.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub enum AntennaPattern {

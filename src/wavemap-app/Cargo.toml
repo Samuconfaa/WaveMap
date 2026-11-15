@@ -14,6 +14,7 @@ serde.workspace = true
 serde_json.workspace = true
 rfd.workspace = true
 glam.workspace = true
+png.workspace = true
 
 [lints]
 workspace = true
