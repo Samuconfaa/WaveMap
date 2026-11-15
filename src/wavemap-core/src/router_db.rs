@@ -18,7 +18,7 @@ use thiserror::Error;
 
 use crate::materials::PerBand;
 use crate::model::{AntennaPattern, RouterSpec, WifiStandard};
-use crate::persistence::schema_v1::{PerBandV1, StandardV1};
+use crate::persistence::schema::{PerBandV1, StandardV1};
 use crate::persistence::{PersistError, read_text_limited, write_atomic_with};
 
 /// Highest `db_version` this build understands.

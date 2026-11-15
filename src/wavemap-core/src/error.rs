@@ -49,6 +49,24 @@ pub enum ValidationError {
         /// Upper bound (inclusive).
         max: f64,
     },
+    /// A list that must grow does not (entry `index` is not above the previous one).
+    #[error("`{name}` must increase: entry {index} is not above the previous one")]
+    NotIncreasing {
+        /// Parameter name (with unit suffix).
+        name: String,
+        /// Index of the first offending entry.
+        index: usize,
+    },
+    /// A list is empty or longer than allowed.
+    #[error("`{name}` has {len} entries; between 1 and {max} are allowed")]
+    BadLength {
+        /// Parameter name (with unit suffix).
+        name: String,
+        /// Number of entries found.
+        len: usize,
+        /// Maximum number of entries.
+        max: usize,
+    },
 }
 
 /// Checks that `value` is finite and within `[min, max]`.

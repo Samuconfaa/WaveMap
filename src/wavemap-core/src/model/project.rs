@@ -10,6 +10,7 @@ use super::{
 use crate::error::{CoreError, ValidationError, check_range};
 use crate::materials::{AttenuationTable, Material, ReflectionTable, SlabTable};
 use crate::settings::SimSettings;
+use crate::throughput_table::ThroughputTable;
 
 /// Largest coordinate magnitude accepted by the builders (a 100 km plan is already absurd).
 const MAX_COORD_M: f64 = 100_000.0;
@@ -33,6 +34,8 @@ pub struct Project {
     pub reflection: ReflectionTable,
     /// Slab loss table.
     pub slab: SlabTable,
+    /// Throughput table (schema v2).
+    pub throughput: ThroughputTable,
     next_id: u64,
 }
 
@@ -53,6 +56,7 @@ impl Project {
         attenuation: AttenuationTable,
         reflection: ReflectionTable,
         slab: SlabTable,
+        throughput: ThroughputTable,
         next_id: u64,
     ) -> Self {
         Self {
@@ -63,6 +67,7 @@ impl Project {
             attenuation,
             reflection,
             slab,
+            throughput,
             next_id,
         }
     }
@@ -136,6 +141,7 @@ impl Project {
         self.attenuation.validate()?;
         self.reflection.validate()?;
         self.slab.validate()?;
+        self.throughput.validate()?;
         Ok(())
     }
 
@@ -149,6 +155,7 @@ impl Project {
             attenuation: AttenuationTable::default(),
             reflection: ReflectionTable::default(),
             slab: SlabTable::default(),
+            throughput: ThroughputTable::default(),
             next_id: 1,
         }
     }

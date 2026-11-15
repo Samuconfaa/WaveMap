@@ -5,11 +5,14 @@
 //! Version 0 is a *fictitious* pre-release layout used only to exercise the chain (it-03):
 //! `title` instead of `name`, `settings.grid_cm` (integer centimetres) instead of
 //! `settings.grid_m`, and no `app_version`.
+//!
+//! v1 -> v2 (it-10) adds `tables.throughput` with the default throughput table.
 
 use serde_json::{Map, Value, json};
 
 use super::PersistError;
-use super::schema_v1::SCHEMA_VERSION;
+use super::schema::{SCHEMA_VERSION, ThroughputV2};
+use crate::throughput_table::ThroughputTable;
 
 /// Reads `schema_version` from a parsed file.
 pub fn read_version(v: &Value) -> Result<u32, PersistError> {
@@ -39,6 +42,7 @@ pub fn migrate_to_latest(mut v: Value) -> Result<Value, PersistError> {
     for from in found..SCHEMA_VERSION {
         v = match from {
             0 => migrate_v0_to_v1(v)?,
+            1 => migrate_v1_to_v2(v)?,
             other => {
                 return Err(PersistError::Migration {
                     from: other,
@@ -51,8 +55,12 @@ pub fn migrate_to_latest(mut v: Value) -> Result<Value, PersistError> {
 }
 
 fn step_err(reason: &str) -> PersistError {
+    err_from(0, reason)
+}
+
+fn err_from(from: u32, reason: &str) -> PersistError {
     PersistError::Migration {
-        from: 0,
+        from,
         reason: reason.into(),
     }
 }
@@ -78,6 +86,23 @@ pub fn migrate_v0_to_v1(mut v: Value) -> Result<Value, PersistError> {
     settings.insert("grid_m".into(), json!(grid_cm / 100.0));
     obj.insert("app_version".into(), json!("0.0.0"));
     obj.insert("schema_version".into(), json!(1));
+    Ok(v)
+}
+
+/// v1 -> v2: add `tables.throughput` with the default table (files written before it-10 used
+/// the built-in table implicitly, so the default keeps their meaning).
+pub fn migrate_v1_to_v2(mut v: Value) -> Result<Value, PersistError> {
+    let default = serde_json::to_value(ThroughputV2::from(&ThroughputTable::default()))
+        .map_err(|e| err_from(1, &e.to_string()))?;
+    let obj = v
+        .as_object_mut()
+        .ok_or_else(|| err_from(1, "the file is not a JSON object"))?;
+    let tables = obj
+        .get_mut("tables")
+        .and_then(Value::as_object_mut)
+        .ok_or_else(|| err_from(1, "missing object `tables`"))?;
+    tables.insert("throughput".into(), default);
+    obj.insert("schema_version".into(), json!(2));
     Ok(v)
 }
 
@@ -117,7 +142,7 @@ mod tests {
         let old = json!({
             "schema_version": 0, "title": "X", "settings": {"grid_cm": 25}
         });
-        let new = migrate_to_latest(old).unwrap();
+        let new = migrate_v0_to_v1(old).unwrap();
         assert_eq!(new["schema_version"], 1);
         assert_eq!(new["name"], "X");
         assert_eq!(new["settings"]["grid_m"], 0.25);
@@ -129,5 +154,25 @@ mod tests {
     fn v0_step_fails_clearly_on_missing_fields() {
         let err = migrate_to_latest(json!({"schema_version": 0})).unwrap_err();
         assert!(err.to_string().contains("title"), "{err}");
+    }
+
+    #[test]
+    fn v1_step_adds_the_default_throughput_table() {
+        let old = json!({"schema_version": 1, "tables": {"attenuation_db_per_cm": {}}});
+        let new = migrate_to_latest(old).unwrap();
+        assert_eq!(new["schema_version"], 2);
+        let t: ThroughputV2 = serde_json::from_value(new["tables"]["throughput"].clone()).unwrap();
+        assert_eq!(ThroughputTable::from(t), ThroughputTable::default());
+        assert!(new["tables"].get("attenuation_db_per_cm").is_some());
+    }
+
+    #[test]
+    fn v1_step_fails_clearly_without_tables() {
+        let err = migrate_to_latest(json!({"schema_version": 1})).unwrap_err();
+        assert!(
+            matches!(err, PersistError::Migration { from: 1, .. })
+                && err.to_string().contains("tables"),
+            "{err}"
+        );
     }
 }

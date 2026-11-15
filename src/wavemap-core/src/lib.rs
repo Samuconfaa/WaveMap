@@ -14,6 +14,7 @@ pub mod preferences;
 pub mod rooms;
 pub mod router_db;
 pub mod settings;
+pub mod throughput_table;
 pub mod validation;
 
 pub use error::{CoreError, ValidationError};
@@ -26,4 +27,5 @@ pub use persistence::{PersistError, load_project, save_project};
 pub use preferences::Preferences;
 pub use router_db::{DbWarning, RouterCatalog, RouterDb, RouterDbError, RouterEntry};
 pub use settings::SimSettings;
+pub use throughput_table::{PerStandard, ThroughputTable, WidthFactors};
 pub use validation::{Issue, IssueKind, Severity, validate_floor, validate_project};

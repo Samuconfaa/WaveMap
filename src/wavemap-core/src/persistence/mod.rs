@@ -1,7 +1,7 @@
 //! Project persistence: JSON with `schema_version`, atomic writes, size limit, clear errors.
 //!
 //! Loading pipeline: size check -> parse to `serde_json::Value` -> [`migrate`] to the latest
-//! schema -> deserialise the [`schema_v1`] DTO -> convert to the domain model ->
+//! schema -> deserialise the [`schema`] DTO -> convert to the domain model ->
 //! [`Project::check_integrity`] (finite values, ranges, unique ids, valid references).
 //! Saving runs the integrity check first, so a corrupt in-memory project is never written
 //! (`serde_json` would silently turn NaN into `null`).
@@ -16,9 +16,9 @@ use crate::error::CoreError;
 use crate::model::Project;
 
 pub mod migrate;
-pub mod schema_v1;
+pub mod schema;
 
-pub use schema_v1::SCHEMA_VERSION;
+pub use schema::SCHEMA_VERSION;
 
 /// Largest project file accepted (50 MB, see `docs/api-notes.md`).
 pub const MAX_PROJECT_BYTES: u64 = 50 * 1024 * 1024;
@@ -101,7 +101,7 @@ pub(crate) fn io_err(op: &'static str, path: &Path, source: io::Error) -> Persis
 /// Serialises a project to pretty-printed JSON (latest schema).
 pub fn project_to_json(project: &Project) -> Result<String, PersistError> {
     project.check_integrity()?;
-    let dto = schema_v1::ProjectFileV1::from(project);
+    let dto = schema::ProjectFile::from(project);
     serde_json::to_string_pretty(&dto).map_err(|e| PersistError::Corrupt(e.to_string()))
 }
 
@@ -117,7 +117,7 @@ pub fn project_from_json(text: &str) -> Result<Project, PersistError> {
     let value: serde_json::Value =
         serde_json::from_str(text).map_err(|e| PersistError::Corrupt(e.to_string()))?;
     let value = migrate::migrate_to_latest(value)?;
-    let dto: schema_v1::ProjectFileV1 =
+    let dto: schema::ProjectFile =
         serde_json::from_value(value).map_err(|e| PersistError::Corrupt(e.to_string()))?;
     Ok(Project::try_from(dto)?)
 }
@@ -211,7 +211,7 @@ mod tests {
     #[test]
     fn written_file_has_schema_version_and_snake_case_names() {
         let json = project_to_json(&apartment_2br()).unwrap();
-        assert!(json.contains("\"schema_version\": 1"));
+        assert!(json.contains("\"schema_version\": 2"));
         assert!(json.contains("\"reinforced_concrete\""));
         assert!(json.contains("\"ghz_2_4\""));
     }

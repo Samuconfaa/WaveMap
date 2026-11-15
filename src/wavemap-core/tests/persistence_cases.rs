@@ -561,3 +561,41 @@ fn placing_a_catalogue_router_keeps_a_spec_copy_in_the_project() {
     let back = project_from_json(&project_to_json(&prj).unwrap()).unwrap();
     assert_eq!(back.routers[0].spec, spec);
 }
+
+#[test]
+fn t33_custom_throughput_table_survives_a_round_trip() {
+    let mut prj = apartment_2br();
+    prj.throughput.mac_efficiency = 0.5;
+    prj.throughput.rate_20mhz_mbps.ax[0] = 9.0;
+    let back = project_from_json(&project_to_json(&prj).unwrap()).unwrap();
+    assert_eq!(back.throughput, prj.throughput);
+}
+
+#[test]
+fn t34_ec12_invalid_throughput_table_in_a_file_is_rejected() {
+    type Mutation = fn(&mut Value);
+    let mutations: [(&str, Mutation); 4] = [
+        ("thresholds not increasing", |v| {
+            v["tables"]["throughput"]["min_rssi_20mhz_dbm"][2] = json!(-90.0)
+        }),
+        ("rates decreasing", |v| {
+            v["tables"]["throughput"]["rate_20mhz_mbps"]["n"][4] = json!(1.0)
+        }),
+        ("negative rate", |v| {
+            v["tables"]["throughput"]["rate_20mhz_mbps"]["be"][0] = json!(-6.5)
+        }),
+        ("efficiency above 1", |v| {
+            v["tables"]["throughput"]["mac_efficiency"] = json!(1.5)
+        }),
+    ];
+    for (name, mutate) in mutations {
+        let mut v = dump();
+        mutate(&mut v);
+        let err = project_from_json(&v.to_string()).unwrap_err();
+        assert!(matches!(err, PersistError::Invalid(_)), "{name}: {err}");
+    }
+    let mut v = dump();
+    v["tables"]["throughput"]["min_rssi_20mhz_dbm"][2] = json!(-90.0);
+    let msg = project_from_json(&v.to_string()).unwrap_err().to_string();
+    assert!(msg.contains("min_rssi_20mhz_dbm"), "{msg}");
+}

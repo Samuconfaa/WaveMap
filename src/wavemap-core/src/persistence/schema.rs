@@ -1,8 +1,11 @@
-//! Schema v1 of the project file: serde DTOs and conversions from/to the domain model.
+//! Latest schema of the project file (v2): serde DTOs and conversions from/to the domain model.
 //!
-//! The DTOs are **frozen**: they decouple the file format from the domain types, so renaming a
-//! domain field never changes what is written to disk. Any incompatible change creates schema
-//! v2 (a new module) plus a `migrate_v1_to_v2` step with a test (see `migrate.rs`).
+//! The DTOs decouple the file format from the domain types, so renaming a domain field never
+//! changes what is written to disk. Older files are brought to this schema by the JSON
+//! migrations in `migrate.rs` *before* they reach these DTOs, so only the latest schema needs
+//! types here. The `V1` suffix marks types unchanged since schema v1; `V2` marks types added or
+//! changed in v2 (`tables.throughput`, it-10). Any incompatible change bumps
+//! [`SCHEMA_VERSION`] and adds a migration step with a test.
 //!
 //! Format notes: ids are plain integers, points are `[x, y]` arrays in metres, enums are
 //! `snake_case` strings, material tables are maps keyed by material name (so the file does not
@@ -20,13 +23,14 @@ use crate::model::{
     RouterId, RouterInstance, RouterSpec, Wall, WallId, WifiStandard,
 };
 use crate::settings::SimSettings;
+use crate::throughput_table::{PerStandard, ThroughputTable, WidthFactors};
 
 /// Value of `schema_version` written by this module.
-pub const SCHEMA_VERSION: u32 = 1;
+pub const SCHEMA_VERSION: u32 = 2;
 
-/// Root object of a `.wmap.json` file, schema v1.
+/// Root object of a `.wmap.json` file (latest schema).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct ProjectFileV1 {
+pub struct ProjectFile {
     /// Always [`SCHEMA_VERSION`].
     pub schema_version: u32,
     /// Version of the app that wrote the file (informative).
@@ -42,7 +46,7 @@ pub struct ProjectFileV1 {
     /// Simulation settings.
     pub settings: SettingsV1,
     /// Material tables.
-    pub tables: TablesV1,
+    pub tables: TablesV2,
 }
 
 /// Value on each band.
@@ -306,13 +310,100 @@ pub struct SettingsV1 {
 
 /// Material tables, keyed by material name. Every material must be present.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct TablesV1 {
+pub struct TablesV2 {
     /// Transmission attenuation in dB per cm.
     pub attenuation_db_per_cm: BTreeMap<MaterialV1, PerBandV1<f64>>,
     /// Reflection loss in dB.
     pub reflection_loss_db: BTreeMap<MaterialV1, f64>,
     /// Slab loss in dB.
     pub slab_loss_db: BTreeMap<MaterialV1, PerBandV1<f64>>,
+    /// Throughput table (added in v2).
+    pub throughput: ThroughputV2,
+}
+
+/// One list per Wi-Fi standard.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct PerStandardV2 {
+    /// 802.11n.
+    pub n: Vec<f64>,
+    /// 802.11ac.
+    pub ac: Vec<f64>,
+    /// 802.11ax.
+    pub ax: Vec<f64>,
+    /// 802.11be.
+    pub be: Vec<f64>,
+}
+
+/// Width factors relative to 20 MHz.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct WidthFactorsV2 {
+    /// 40 MHz.
+    pub mhz_40: f64,
+    /// 80 MHz.
+    pub mhz_80: f64,
+    /// 160 MHz.
+    pub mhz_160: f64,
+}
+
+/// Throughput table as written in the file (see `docs/api-notes.md`, section 4).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ThroughputV2 {
+    /// MAC efficiency.
+    pub mac_efficiency: f64,
+    /// Per-stream PHY rate at 20 MHz, by MCS.
+    pub rate_20mhz_mbps: PerStandardV2,
+    /// Width factors of 802.11n/ac.
+    pub width_factor_n_ac: WidthFactorsV2,
+    /// Width factors of 802.11ax/be.
+    pub width_factor_ax_be: WidthFactorsV2,
+    /// Minimum RSSI by MCS at 20 MHz.
+    pub min_rssi_20mhz_dbm: Vec<f64>,
+}
+
+impl From<&ThroughputTable> for ThroughputV2 {
+    fn from(t: &ThroughputTable) -> Self {
+        let w = |f: &WidthFactors| WidthFactorsV2 {
+            mhz_40: f.mhz40,
+            mhz_80: f.mhz80,
+            mhz_160: f.mhz160,
+        };
+        let r = &t.rate_20mhz_mbps;
+        Self {
+            mac_efficiency: t.mac_efficiency,
+            rate_20mhz_mbps: PerStandardV2 {
+                n: r.n.clone(),
+                ac: r.ac.clone(),
+                ax: r.ax.clone(),
+                be: r.be.clone(),
+            },
+            width_factor_n_ac: w(&t.width_factor_n_ac),
+            width_factor_ax_be: w(&t.width_factor_ax_be),
+            min_rssi_20mhz_dbm: t.min_rssi_20mhz_dbm.clone(),
+        }
+    }
+}
+
+impl From<ThroughputV2> for ThroughputTable {
+    fn from(t: ThroughputV2) -> Self {
+        let w = |f: WidthFactorsV2| WidthFactors {
+            mhz40: f.mhz_40,
+            mhz80: f.mhz_80,
+            mhz160: f.mhz_160,
+        };
+        let r = t.rate_20mhz_mbps;
+        Self {
+            mac_efficiency: t.mac_efficiency,
+            rate_20mhz_mbps: PerStandard {
+                n: r.n,
+                ac: r.ac,
+                ax: r.ax,
+                be: r.be,
+            },
+            width_factor_n_ac: w(t.width_factor_n_ac),
+            width_factor_ax_be: w(t.width_factor_ax_be),
+            min_rssi_20mhz_dbm: t.min_rssi_20mhz_dbm,
+        }
+    }
 }
 
 fn pt(p: DVec2) -> [f64; 2] {
@@ -330,7 +421,7 @@ fn missing(name: &'static str, m: Material) -> CoreError {
     }
 }
 
-impl From<&Project> for ProjectFileV1 {
+impl From<&Project> for ProjectFile {
     fn from(p: &Project) -> Self {
         let floors = p
             .floors
@@ -412,10 +503,11 @@ impl From<&Project> for ProjectFileV1 {
             })
             .collect();
         let s = &p.settings;
-        let mut tables = TablesV1 {
+        let mut tables = TablesV2 {
             attenuation_db_per_cm: BTreeMap::new(),
             reflection_loss_db: BTreeMap::new(),
             slab_loss_db: BTreeMap::new(),
+            throughput: (&p.throughput).into(),
         };
         for m in Material::ALL {
             tables.attenuation_db_per_cm.insert(
@@ -459,11 +551,11 @@ impl From<&Project> for ProjectFileV1 {
     }
 }
 
-impl TryFrom<ProjectFileV1> for Project {
+impl TryFrom<ProjectFile> for Project {
     type Error = CoreError;
 
     /// Converts the DTO and runs [`Project::check_integrity`]: the result is always consistent.
-    fn try_from(f: ProjectFileV1) -> Result<Self, CoreError> {
+    fn try_from(f: ProjectFile) -> Result<Self, CoreError> {
         let floors = f
             .floors
             .into_iter()
@@ -590,6 +682,7 @@ impl TryFrom<ProjectFileV1> for Project {
             attenuation,
             reflection,
             slab,
+            f.tables.throughput.into(),
             f.next_id,
         );
         project.check_integrity()?;
