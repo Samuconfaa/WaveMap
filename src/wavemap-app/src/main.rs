@@ -3,6 +3,8 @@
 
 mod app;
 mod i18n;
+mod state;
+mod ui;
 
 fn main() -> eframe::Result {
     let options = eframe::NativeOptions {
@@ -14,6 +16,6 @@ fn main() -> eframe::Result {
     eframe::run_native(
         &i18n::t("app.title"),
         options,
-        Box::new(|_cc| Ok(Box::new(app::WaveMapApp))),
+        Box::new(|_cc| Ok(Box::new(app::WaveMapApp::default()))),
     )
 }
