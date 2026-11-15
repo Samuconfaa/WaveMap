@@ -25,25 +25,25 @@ Valori analitici di riferimento (default: 2.45 GHz / 5.50 GHz, `n = 2`, TX 20 dB
 | T07 | Validazione | Apertura più larga del muro | Porta 2 m su muro di 1 m | Errore | A | 02 | ✅ |EC-10 · `t07_opening_wider_than_wall` |
 | T08 | Validazione | Piano valido | Pianta di riferimento | Nessun errore, nessun avviso | A | 02 | ✅ | `t08_reference_plan_is_valid` (`fixtures::apartment_2br`) |
 | T09 | Materiali | Tabella completa | Controllare 5 materiali × 2 bande | Nessun valore mancante, tutti finiti e ≥ 0 | A | 02 | ✅ | `materials::t09_default_tables_are_complete_and_valid` |
-| T10 | Materiali | Perdita = dB/cm × spessore / cosθ | Muro 10 cm, 0.30 dB/cm, incidenza normale | 3.0 dB | A | 06 | ⬜ | |
-| T11 | Materiali | Limite di obliquità | Raggio radente (cosθ → 0) | Fattore limitato a 5 (cos min 0.2) | A | 06 | ⬜ | |
-| T12 | Materiali | Override della tabella | Modificare dB/cm del cartongesso | La simulazione usa il nuovo valore | A | 06 | ⬜ | |
+| T10 | Materiali | Perdita = dB/cm × spessore / cosθ | Muro 10 cm, 0.30 dB/cm, incidenza normale | 3.0 dB | A | 06 | ✅ |`walls::t10_normal_incidence_is_thickness_times_attenuation`, `analytic::t10_loss_scales_with_thickness_and_attenuation` |
+| T11 | Materiali | Limite di obliquità | Raggio radente (cosθ → 0) | Fattore limitato a 5 (cos min 0.2) | A | 06 | ✅ |`walls::t11_grazing_ray_is_limited_to_a_factor_of_five`, `analytic::t11_grazing_crossing_is_capped_at_five_times` |
+| T12 | Materiali | Override della tabella | Modificare dB/cm del cartongesso | La simulazione usa il nuovo valore | A | 06 | ✅ |`analytic::t12_changed_table_value_is_used` |
 | T13 | Materiali | Valori non validi | Attenuazione negativa o NaN | Rifiutato con messaggio | A | 02 | ✅ |EC-12 · `materials::t13_invalid_values_are_rejected`, `t13_invalid_parameters_are_reported_by_project_validation` |
-| T14 | Propagazione | Free-space 2.4 GHz a 5 m | Nessun muro, `n = 2` | −31.2 dBm ±0.1 | A | 06 | ⬜ | |
-| T15 | Propagazione | Free-space 5 GHz a 5 m | Nessun muro, `n = 2` | −38.3 dBm ±0.1 | A | 06 | ⬜ | |
-| T16 | Propagazione | Esponente di perdita | `n = 3` a 10 m | Variazione = 10·(3−2)·log10(10) = 10 dB rispetto a `n = 2` | A | 06 | ⬜ | |
-| T17 | Propagazione | Muro singolo cartongesso | Un muro 10 cm tra router e punto | −3.0 dB rispetto a T14 | A | 06 | ⬜ | |
+| T14 | Propagazione | Free-space 2.4 GHz a 5 m | Nessun muro, `n = 2` | −31.2 dBm ±0.1 | A | 06 | ✅ |`analytic::t14_free_space_2_4_ghz_at_5_m` (−31.2 dBm) |
+| T15 | Propagazione | Free-space 5 GHz a 5 m | Nessun muro, `n = 2` | −38.3 dBm ±0.1 | A | 06 | ✅ |`analytic::t15_free_space_5_ghz_at_5_m` (−38.2 dBm, entro ±0.1) |
+| T16 | Propagazione | Esponente di perdita | `n = 3` a 10 m | Variazione = 10·(3−2)·log10(10) = 10 dB rispetto a `n = 2` | A | 06 | ✅ |`analytic::t16_exponent_three_adds_ten_db_at_10_m` |
+| T17 | Propagazione | Muro singolo cartongesso | Un muro 10 cm tra router e punto | −3.0 dB rispetto a T14 | A | 06 | ✅ |`analytic::t17_single_drywall_wall_costs_three_db` |
 | T18 | Propagazione | Immagine speculare | Router e punto davanti a un muro | Punto di riflessione corretto sul segmento | A | 07 | ⬜ | |
 | T19 | Propagazione | Ordine di riflessione | Due pareti parallele | Raggi di ordine 1 e 2 presenti; ordine 3 assente con R = 2 | A | 07 | ⬜ | |
 | T20 | Propagazione | Diffrazione al semipiano | Punto nel confine d'ombra di un'estremità libera | Livello ≈ −6 dB rispetto al libero (±1.5 dB), continuo attraversando il confine | A | 08 | ⬜ | |
 | T21 | Propagazione | Diffrazione multipla | Due spigoli in sequenza | Potenza < caso a una diffrazione e > soglia −110 dBm; presente solo con D ≥ 2 | A | 08 | ⬜ | |
 | T22 | Propagazione | Somma incoerente | Due raggi uguali | +3.0 dB rispetto a un raggio | A | 07 | ⬜ | |
 | T23 | Propagazione | Tetto ai raggi | Scena con molti raggi | Al massimo 64 per cella; sotto −110 dBm scartati | A | 08 | ⬜ | |
-| T24 | Propagazione | Miglior server | Due router sullo stesso piano | Per cella è scelto il massimo e registrato l'indice | A | 06 | ⬜ | |
-| T25 | Propagazione | Tra piani | Router su piano 0, punto su piano 1 | Perdita = solaio + distanza 3D | A | 06 | ⬜ | EC-04 |
-| T26 | Propagazione | Altezza router | Stessa posizione 2D, altezze diverse | Distanza 3D usata in PL | A | 06 | ⬜ | |
+| T24 | Propagazione | Miglior server | Due router sullo stesso piano | Per cella è scelto il massimo e registrato l'indice | A | 06 | ✅ |`analytic::t24_best_server_is_the_strongest_with_its_index`, `t24_tie_goes_to_the_lowest_index` |
+| T25 | Propagazione | Tra piani | Router su piano 0, punto su piano 1 | Perdita = solaio + distanza 3D | A | 06 | ✅ |EC-04 · `analytic::t25_other_floor_adds_slab_loss_and_3d_distance` |
+| T26 | Propagazione | Altezza router | Stessa posizione 2D, altezze diverse | Distanza 3D usata in PL | A | 06 | ✅ |`analytic::t26_router_height_changes_the_3d_distance` |
 | T27 | Propagazione | Determinismo | Stessa simulazione con 1 e 4 thread | Griglie identiche bit a bit | A | 08 | ⬜ | |
-| T28 | Propagazione | Pattern settoriale | Router con settore 60° | Guadagno ridotto fuori fascio (avanti/indietro) | A | 06 | ⬜ | |
+| T28 | Propagazione | Pattern settoriale | Router con settore 60° | Guadagno ridotto fuori fascio (avanti/indietro) | A | 06 | ✅ |`antenna::t28_sector_drops_off_axis`, `analytic::t28_sector_router_is_weaker_off_beam` |
 | T29 | Throughput | Monotonia | Potenza crescente | Mbps non decrescenti | A | 10 | ⬜ | |
 | T30 | Throughput | Sotto soglia | Potenza < soglia effettiva | 0 Mbps | A | 10 | ⬜ | |
 | T31 | Throughput | Lookup per standard/banda/larghezza | n, ac, ax, be a 2.4 e 5 GHz | Valori attesi dalla tabella | A | 10 | ⬜ | |
@@ -52,8 +52,8 @@ Valori analitici di riferimento (default: 2.45 GHz / 5.50 GHz, `n = 2`, TX 20 dB
 | T34 | Throughput | Tabella non valida | Soglie non monotone | Rifiutata con messaggio | A | 10 | ⬜ | EC-12 |
 | T35 | Zone morte | Soglia applicata | Soglia −75 dBm | Celle sotto soglia nella maschera | A | 10 | ⬜ | |
 | T36 | Zone morte | Cambio soglia senza ricalcolo | Cambiare soglia | Maschera aggiornata, simulazione non rieseguita | A | 10 | ⬜ | |
-| T37 | Job | Avanzamento | Avviare simulazione | Progresso monotono fino al 100% | A | 06 | ⬜ | |
-| T38 | Job | Annullamento | Annullare a metà | Termina entro 1 s; hash del progetto invariato | A | 06 | ⬜ | EC-07 |
+| T37 | Job | Avanzamento | Avviare simulazione | Progresso monotono fino al 100% | A | 06 | ✅ |`analytic::t37_progress_is_monotonic_up_to_100_percent` |
+| T38 | Job | Annullamento | Annullare a metà | Termina entro 1 s; hash del progetto invariato | A | 06 | ✅ |EC-07 · `analytic::t38_cancel_stops_the_job_and_leaves_the_project_untouched`, `job::cancel_mid_run_stops_within_a_second` |
 | T39 | Job | Degradazione | Piano grande | Livello ridotto scelto e avviso con parametri | A | 09 | ⬜ | EC-03 |
 | T40 | Job | Budget di tempo | Piano di riferimento, release | ≤ 60 s per piano | P | 09 | ⬜ | |
 | T41 | Persistenza | Round-trip | Salva e ricarica | Progetto identico | A | 03 | ✅ | `persistence_cases::t41_*` (file) · `persistence::tests::json_round_trip_is_identical` |
