@@ -56,16 +56,16 @@ Valori analitici di riferimento (default: 2.45 GHz / 5.50 GHz, `n = 2`, TX 20 dB
 | T38 | Job | Annullamento | Annullare a metà | Termina entro 1 s; hash del progetto invariato | A | 06 | ⬜ | EC-07 |
 | T39 | Job | Degradazione | Piano grande | Livello ridotto scelto e avviso con parametri | A | 09 | ⬜ | EC-03 |
 | T40 | Job | Budget di tempo | Piano di riferimento, release | ≤ 60 s per piano | P | 09 | ⬜ | |
-| T41 | Persistenza | Round-trip | Salva e ricarica | Progetto identico | A | 03 | ⬜ | |
-| T42 | Persistenza | Schema precedente | Caricare fixture v1 con migrazione | Migrato e valido | A | 03 | ⬜ | EC-08 |
-| T43 | Persistenza | Schema più recente | Fixture con versione futura | Errore con versione richiesta/supportata | A | 03 | ⬜ | EC-08 |
-| T44 | Persistenza | JSON corrotto | File troncato | Errore chiaro, nessun crash | A | 03 | ⬜ | |
-| T45 | Persistenza | Salvataggio atomico | Errore simulato in scrittura | File precedente intatto | A | 03 | ⬜ | EC-13 |
+| T41 | Persistenza | Round-trip | Salva e ricarica | Progetto identico | A | 03 | ✅ | `persistence_cases::t41_*` (file) · `persistence::tests::json_round_trip_is_identical` |
+| T42 | Persistenza | Schema precedente | Caricare fixture v1 con migrazione | Migrato e valido | A | 03 | ✅ | EC-08 · `t42_e06_old_schema_is_migrated_and_valid` (fixture `project_v1_old.json`, schema 0) |
+| T43 | Persistenza | Schema più recente | Fixture con versione futura | Errore con versione richiesta/supportata | A | 03 | ✅ | EC-08 · `t43_future_schema_is_rejected_with_versions` |
+| T44 | Persistenza | JSON corrotto | File troncato | Errore chiaro, nessun crash | A | 03 | ✅ | `t44_*` (troncato, vuoto, binario, file mancante) |
+| T45 | Persistenza | Salvataggio atomico | Errore simulato in scrittura | File precedente intatto | A | 03 | ✅ | EC-13 · `persistence::tests::t45_failed_atomic_write_keeps_previous_content` · `t45_failed_save_keeps_previous_file` |
 | T46 | Editor | Annulla/ripristina | Sequenza di 20 modifiche | Stati coincidenti in annulla e ripristina; coalescenza dei trascinamenti | A | 04 | ⬜ | |
-| T47 | Router DB | DB incorporato | Caricare all'avvio | Versione letta, voci valide | A | 03 | ⬜ | |
-| T48 | Router DB | Voce con TX zero o mancante | Voce non valida | Scartata con avviso, le altre caricate | A | 03 | ⬜ | EC-06 |
-| T49 | Router DB | Voce personalizzata | Aggiungere e riavviare | Voce presente | A | 03 | ⬜ | |
-| T50 | Router DB | Campi mancanti | Voce senza standard | Rifiutata | A | 03 | ⬜ | EC-06 |
+| T47 | Router DB | DB incorporato | Caricare all'avvio | Versione letta, voci valide | A | 03 | ✅ | `t47_embedded_db_loads_with_valid_entries` |
+| T48 | Router DB | Voce con TX zero o mancante | Voce non valida | Scartata con avviso, le altre caricate | A | 03 | ✅ | EC-06 · `t48_t50_invalid_entries_are_discarded_with_a_warning_and_the_rest_loads` |
+| T49 | Router DB | Voce personalizzata | Aggiungere e riavviare | Voce presente | A | 03 | ✅ | `t49_custom_entry_survives_a_restart` |
+| T50 | Router DB | Campi mancanti | Voce senza standard | Rifiutata | A | 03 | ✅ | EC-06 · `t48_t50_*` (voce senza standard → avviso con "standard") |
 | T51 | Calibrazione | CSV valido | 20 righe corrette | Tutte accettate | A | 11 | ⬜ | |
 | T52 | Calibrazione | Riga fuori dalla pianta | Coordinate esterne | Riga rifiutata con numero riga e motivo | A | 11 | ⬜ | EC-05 |
 | T53 | Calibrazione | Piano inesistente / incoerente | `floor` non valido | Riga rifiutata | A | 11 | ⬜ | EC-05 |
@@ -96,7 +96,7 @@ Valori analitici di riferimento (default: 2.45 GHz / 5.50 GHz, `n = 2`, TX 20 dB
 | E03 | Router su piano diverso dal bersaglio | A | ⬜ | T25 |
 | E04 | CSV malformato, vuoto, o con numeri non validi | A | ⬜ | EC-11 |
 | E05 | CSV enorme oltre il limite | A | ⬜ | Rifiutato con messaggio |
-| E06 | Progetto da schema vecchio | A | ⬜ | T42 |
+| E06 | Progetto da schema vecchio | A | ✅ | T42 · `t42_e06_*` |
 | E07 | Annullamento durante la simulazione | A | ⬜ | T38 |
 | E08 | Modifica della pianta durante la simulazione | M | ⬜ | Risultati marcati "non aggiornati" |
 | E09 | Router con parametri zero nel DB | A | ⬜ | T48 |
@@ -105,10 +105,10 @@ Valori analitici di riferimento (default: 2.45 GHz / 5.50 GHz, `n = 2`, TX 20 dB
 | E12 | Griglia più fine di 0.05 m | A | ⬜ | Rifiutata (limite memoria/tempo) |
 | E13 | Porta aperta tra due stanze | A | ⬜ | Nessuna attenuazione, diffrazione agli stipiti |
 | E14 | Più router quasi alla stessa potenza | A | ⬜ | Scelta deterministica (indice minore) |
-| E15 | Proprietà (proptest): round-trip JSON | A | ⬜ | |
+| E15 | Proprietà (proptest): round-trip JSON | A | ✅ | `e15_json_round_trip`; ha trovato l'errore di 1 ULP di `serde_json` (vedi it-03) |
 | E16 | Proprietà (proptest): geometria (distanza, intersezione) | A | ✅ | `geometry::tests::e16_*` (3 proprietà) |
 | E17 | Posizione ricevitore su un muro | A | ⬜ | Nessun crash; valore finito |
-| E18 | File di progetto con valori non finiti | A | ⬜ | Rifiutato |
+| E18 | File di progetto con valori non finiti | A | ✅ | Rifiutato · `e18_*` (NaN/Infinity/1e999, fuori intervallo, riferimenti e id non validi) |
 
 ## Bug trovati
 
