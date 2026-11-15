@@ -39,8 +39,8 @@ dipendono solo da `PropagationModel` e dalle tabelle di parametri.
 | `sim::job`, `degrade` | `JobControl` (cancellazione, progresso), stima del costo e scala di degradazione |
 | `sim::calibration` | Obiettivo, Nelder-Mead, report residuo |
 | `app::state`, `jobs` | `AppState` (progetto, storico a snapshot di profondità 100 con coalescenza per gesto, selezione, flag modificato, cache di stanze e controlli per revisione); thread di lavoro e canali (it-08) |
-| `app::ui::*` | `canvas` (trasformazione mondo↔schermo con Y verso l'alto, griglia, disegno a livelli: piano / overlay router e risultati), `tools` (snap, hit-test, macchina a stati, tutto in metri e testato senza UI), `panels::{plan,validation}`; colormap e legenda in it-09 |
-| `app::export` | PNG (screenshot egui con ritaglio; export CPU di riserva) e JSON |
+| `app::ui::*` | `canvas` (trasformazione mondo↔schermo con Y verso l'alto, griglia, disegno a livelli: piano / overlay router e risultati), `tools` (snap, hit-test, macchina a stati, tutto in metri e testato senza UI), `panels::{plan,validation,routers,results,settings}`, `colormap` (scala sequenziale tipo viridis interpolata in OKLab, colori categoriali Okabe-Ito, test con simulazione di discromatopsie), `legend` (disegnata dentro il canvas, così il ritaglio per il PNG la contiene) |
+| `app::results`, `app::export` | Viste (dBm / Mbps / router), scale e tacche, immagine della griglia, aree delle zone morte; PNG (screenshot egui ritagliato al canvas; PNG semplice calcolato sulla CPU come riserva) e JSON del risultato (`docs/api-notes.md` §5) |
 | `app::i18n` | Tabelle IT/EN in JSON, funzione `t(key)` |
 
 ## Interfaccia del motore (bozza)
@@ -109,7 +109,8 @@ sequenceDiagram
 `SimState`: `Idle`, `Validating`, `Estimating`, `Running { progress, level }`, `Cancelling`,
 `Done { stale: bool }`, `Cancelled`, `Failed(msg)`.
 
-- Il progetto è passato al worker come **snapshot immutabile** (`Arc`). L'utente può continuare a modificare la pianta; i risultati vengono marcati `stale` (hash del progetto diverso) e la UI mostra un avviso.
+- Il progetto è passato al worker come **snapshot immutabile** (`Arc`). L'utente può continuare a modificare la pianta; i risultati vengono marcati `stale` e la UI mostra un avviso (mappa sbiadita, riga nel pannello e nella legenda).
+- Implementazione (it-10): `app::jobs::SimRunner` tiene **un risultato per (piano, banda)**. Un risultato è `stale` quando cambia ciò da cui dipende il calcolo: il piano simulato (senza i nomi delle stanze) e la `SimRequest` (router di tutti i piani, solai, tabelle, impostazioni) con **sensibilità e soglia delle zone morte neutralizzate**, perché quelle cambiano solo la lettura del risultato. Il confronto si rifà solo quando cambia la revisione del progetto. Throughput, zone morte e statistiche si ricalcolano dal risultato salvato (cache per soglia, sensibilità e tabella), mai rieseguendo la simulazione (T36).
 - Annullamento: `AtomicBool` controllato a ogni riga di celle; il risultato parziale è scartato. Il progetto non è mai toccato dal worker.
 - Frame budget: la UI richiede repaint a intervalli (≈ 10 Hz) durante la simulazione; il thread pool di rayon usa `n_cores − 1` thread (minimo 1) per lasciare spazio al thread UI.
 
@@ -225,7 +226,8 @@ determinismo.
 
 ### Throughput
 `Mbps = streams × rate_per_stream(standard, larghezza, MCS) × efficienza_MAC` con MCS scelto dalla tabella di
-soglie di RSSI. Default (scelta dell'utente): larghezza **40 MHz a 2.4 GHz** e **160 MHz a 5 GHz**; `streams` = antenne del
+soglie di RSSI (implementazione in `sim::throughput`, tabella in `core::throughput_table`, parte del progetto da schema v2;
+valori verificati in it-10, vedi `docs/api-notes.md` §4). Default (scelta dell'utente): larghezza **40 MHz a 2.4 GHz** e **160 MHz a 5 GHz**; `streams` = antenne del
 router, limitato dal massimo dello standard (n: 4, ac: 8, ax: 8, be: 16). Regole di coerenza: la larghezza effettiva è
 `min(configurata, massimo dello standard/banda)`; a 2.4 GHz uno standard `ac` si comporta come `n`; le soglie di RSSI per MCS
 si scalano di `+10·log10(larghezza/20 MHz)` dB; la soglia effettiva di connessione è
@@ -317,7 +319,7 @@ migrazione ha un test con un file fixture. Formati dettagliati in `docs/api-note
 | `eframe`/`egui` | GUI richiesta dal progetto; multipiattaforma; modalità immediata adatta a canvas 2D. Feature attive (it-01): `default_fonts`, `glow`, `wayland`, `x11` (backend glow, niente `wgpu`: meno dipendenze) | — |
 | `serde`, `serde_json` | Formati JSON versionati. Feature `float_roundtrip` obbligatoria (it-03): senza, il parser di default può sbagliare di 1 ULP e il round-trip non è identico (trovato da E15) | Formati binari (non leggibili/diffabili) |
 | `csv` | Parsing robusto del CSV di misure | Parser manuale (fragile) |
-| `png` | Scrittura PNG minimale | `image` (più pesante, non serve) |
+| `png` | Scrittura PNG minimale (**it-10**, versione 0.18, solo in `wavemap-app`: export della mappa; già presente nel grafo delle dipendenze di eframe) | `image` (più pesante, non serve) |
 | `rfd` | Dialoghi file nativi (**it-04**, versione 0.17, feature `xdg-portal` su Linux per non richiedere GTK; chiamate sincrone sul thread UI, accettabile perché il dialogo è modale) | Dialoghi egui custom |
 | `rayon` | Parallelismo data-parallel semplice (**it-06**, solo in `wavemap-sim`; una pool dedicata per job con `n−1` thread, righe della griglia indipendenti) | Thread manuali |
 | `thiserror`, `anyhow` | Errori tipizzati / ai confini | Enum scritti a mano |
@@ -355,6 +357,10 @@ implementazione originale). Nessun codice copyleft.
 | D21 | Le operazioni di rimozione (`remove_wall/opening/room/floor`) stanno in `core`, che mantiene l'integrità (rimuovere un muro toglie le sue aperture, rimuovere un piano toglie i suoi router); la UI non tocca i vettori direttamente per cancellare | Nessuna logica di dominio nella UI |
 | D22 | Stanze: la geometria resta derivata (D13). Un clic in una stanza rilevata senza nome la seleziona come "stanza senza nome"; il nome si assegna con un pulsante, che crea un `Room` con il punto cliccato come seme | Nessuna stanza viene creata da un semplice clic di selezione |
 | D23 | Router: la voce di catalogo viene copiata nell'istanza (snapshot); i router si agganciano solo alla griglia (mai agli estremi dei muri, per non finire dentro un muro). Il pattern settoriale è una proprietà dell'istanza, modificabile solo in modalità avanzata (flag di sessione) | Il progetto non dipende dal catalogo dell'utente; i parametri RF restano nascosti di default |
+
+| D24 | Risultati per (piano, banda) in memoria; throughput, zone morte e statistiche derivati dal risultato salvato; legenda dentro il canvas | Cambiare soglia, sensibilità o tabella non costa una simulazione; un ritaglio del canvas basta per un PNG con legenda |
+| D25 | Scala dei dBm fissa (−90…−30 dBm), scala dei Mbps da 0 alla prima tacca sopra il massimo | Colori confrontabili tra simulazioni per la potenza; per i Mbps il massimo dipende troppo da standard e larghezza per una scala fissa |
+| D26 | Schema del progetto v2 con `tables.throughput`; il modulo `schema` descrive solo l'ultima versione, le precedenti passano dalle migrazioni JSON | Evita di duplicare tutti i DTO a ogni versione |
 
 ## Sicurezza e robustezza
 

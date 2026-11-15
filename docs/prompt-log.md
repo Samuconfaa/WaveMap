@@ -210,6 +210,36 @@ parametri è stato calcolato il risultato.
 
 ---
 
+## Prompt 06 (it-10)
+
+### Contesto
+Risultati, throughput, zone morte ed export: primo flusso completo dal disegno al PNG.
+
+### Prompt
+```
+procedi con la it 10
+```
+poi `Sì, parti` (approvazione del piano con lo schema v2).
+
+### Output utile
+Tabella del throughput nel progetto (schema v2 con migrazione), throughput e zone morte calcolati dalla potenza salvata,
+palette accessibile verificata con simulazione di discromatopsie, legenda nel canvas, pannello Risultati con disclaimer,
+parametri avanzati nascosti di default, export PNG (screenshot e CPU) e JSON.
+
+### Decisioni prese dall'AI (da rivedere)
+- **Schema v2** con `tables.throughput` (approvato dall'utente); il modulo `schema` descrive solo l'ultima versione.
+- Valori della tabella verificati sulle tabelle MCS degli standard: corretti i fattori di larghezza della bozza; MCS 12-13 di 802.11be lasciati come approssimazione dichiarata.
+- Palette originale interpolata in OKLab tra i cinque colori di riferimento di viridis (CC0), non copiata.
+- Scala dei dBm fissa −90…−30 dBm; scala dei Mbps adattiva.
+- Un risultato per (piano, banda); soglia e sensibilità non rendono il risultato "non aggiornato".
+- Legenda dipinta dentro il canvas, così l'export PNG è un semplice ritaglio dello screenshot.
+
+### Motivazione
+Rendere usabile il risultato da un utente non esperto (disclaimer sempre visibile, linguaggio semplice, tratteggio leggibile
+anche senza colori) senza far ripetere la simulazione per i parametri di sola lettura.
+
+---
+
 ## Osservazioni finali
 
 Compilare al termine del progetto, riflettendo su:
