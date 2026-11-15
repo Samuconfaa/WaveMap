@@ -13,13 +13,16 @@ use eframe::egui::{
 use glam::DVec2;
 use wavemap_core::geometry::{point_in_polygon, polygon_signed_area};
 use wavemap_core::rooms::{self, DetectedRoom};
-use wavemap_core::{Floor, FloorId, Material, OpeningKind, WallId};
+use wavemap_core::validation::Subject;
+use wavemap_core::{
+    AntennaPattern, Floor, FloorId, Material, OpeningKind, RouterId, Severity, WallId,
+};
 
 use crate::i18n::t;
-use crate::state::{AppState, Selection, UserError};
+use crate::state::{AppState, DEFAULT_ROUTER_HEIGHT_M, Selection, UserError};
 use crate::ui::tools::{
-    DOOR_WIDTH_M, Drag, End, Hit, SnapConfig, Tool, ToolState, WINDOW_WIDTH_M, hit_test,
-    opening_placement, snap,
+    DOOR_WIDTH_M, Drag, End, Hit, ROTATE_HANDLE_PX, SnapConfig, Tool, ToolState, WINDOW_WIDTH_M,
+    direction, hit_test, opening_placement, rotation_towards, router_at, snap,
 };
 
 /// Pointer tolerance for hit-testing and snapping, in screen pixels.
@@ -227,6 +230,16 @@ pub fn show(ui: &mut Ui, ed: &mut Editor, state: &mut AppState) {
         .map(|s| ed.view.to_world(rect, s));
     ed.pointer_m = pointer;
     let rooms_on_floor: Vec<DetectedRoom> = state.detected_rooms(floor_id).to_vec();
+    let router_issues: Vec<(RouterId, Severity)> = state
+        .issues()
+        .iter()
+        .flat_map(|i| {
+            i.subjects.iter().filter_map(move |s| match s {
+                Subject::Router(id) => Some((*id, i.severity)),
+                _ => None,
+            })
+        })
+        .collect();
 
     // --- interaction ----------------------------------------------------------------------
     if !panning && !space {
@@ -265,7 +278,7 @@ pub fn show(ui: &mut Ui, ed: &mut Editor, state: &mut AppState) {
         &rooms_on_floor,
         state.selection,
     );
-    draw_overlay(&painter, rect, ed, state, floor_id);
+    draw_overlay(&painter, rect, ed, state, floor_id, &router_issues);
     draw_tool_preview(&painter, rect, ed, floor, pointer, tol_m);
     if ed.tools.wall_start.is_some() || !matches!(ed.tools.tool, Tool::Select) {
         // Keep the preview following the pointer even without clicks.
@@ -292,6 +305,17 @@ fn interact(
     };
     let tool = ed.tools.tool;
     let sp = snapped(ed, floor, p, tol_m, None);
+    // Routers snap to the grid only: snapping to wall ends would put them inside walls.
+    let rp = snap(
+        p,
+        floor,
+        SnapConfig {
+            endpoints: false,
+            ..ed.snap
+        },
+        tol_m,
+        None,
+    );
 
     // Right click cancels the wall in progress (a right *drag* pans instead).
     if response.clicked_by(PointerButton::Secondary) {
@@ -325,7 +349,32 @@ fn interact(
                 }
             }
         }
+        Tool::Router if response.clicked_by(PointerButton::Primary) => {
+            let entry = state
+                .picked_entry
+                .as_deref()
+                .and_then(|id| state.catalog.find(id))
+                .or_else(|| state.catalog.all().next());
+            if let Some(entry) = entry {
+                let spec = entry.to_spec();
+                let name = format!(
+                    "{} {}",
+                    t("router.default_name"),
+                    state.project.routers.len() + 1
+                );
+                let r = state.edit(|prj| {
+                    prj.add_router(floor_id, name, rp, DEFAULT_ROUTER_HEIGHT_M, 0.0, spec)
+                });
+                if let Some(id) = report(state, r) {
+                    state.selection = Selection::Router(id);
+                }
+            }
+        }
         Tool::Delete if response.clicked_by(PointerButton::Primary) => {
+            if let Some(id) = router_at(&state.project.routers, floor_id, p, tol_m) {
+                state.edit(|prj| prj.remove_router(id));
+                return;
+            }
             match hit_test(floor, p, tol_m) {
                 Some(Hit::Opening(id)) => {
                     state.edit(|prj| prj.remove_opening(floor_id, id));
@@ -375,16 +424,42 @@ fn interact_select(
             .project
             .floor(floor_id)
             .and_then(|floor| hit_test(floor, p, tol_m));
-        ed.tools.drag = match hit {
-            Some(Hit::WallEnd(id, end)) => {
-                state.selection = Selection::Wall(id);
-                Some(Drag::WallEnd(id, end))
-            }
-            Some(Hit::Wall(id)) => {
-                state.selection = Selection::Wall(id);
-                Some(Drag::Wall(id))
-            }
+        let handle = match state.selection {
+            Selection::Router(id) => state
+                .project
+                .router(id)
+                .filter(|r| r.floor == floor_id)
+                .map(|r| {
+                    let h = r.position
+                        + direction(r.rotation_deg) * (ROTATE_HANDLE_PX / ed.view.px_per_m);
+                    (id, h)
+                }),
             _ => None,
+        };
+        let router_drag = if let Some((id, h)) = handle
+            && h.distance(p) <= tol_m * 1.2
+        {
+            Some(Drag::RouterRotate(id))
+        } else if let Some(id) = router_at(&state.project.routers, floor_id, p, tol_m) {
+            state.selection = Selection::Router(id);
+            Some(Drag::Router(id))
+        } else {
+            None
+        };
+        ed.tools.drag = if router_drag.is_some() {
+            router_drag
+        } else {
+            match hit {
+                Some(Hit::WallEnd(id, end)) => {
+                    state.selection = Selection::Wall(id);
+                    Some(Drag::WallEnd(id, end))
+                }
+                Some(Hit::Wall(id)) => {
+                    state.selection = Selection::Wall(id);
+                    Some(Drag::Wall(id))
+                }
+                _ => None,
+            }
         };
     }
     if response.dragged_by(PointerButton::Primary) {
@@ -422,6 +497,38 @@ fn interact_select(
                     }
                 });
             }
+            Some(Drag::Router(id)) => {
+                let target = state.project.floor(floor_id).map_or(p, |floor| {
+                    snap(
+                        p,
+                        floor,
+                        SnapConfig {
+                            endpoints: false,
+                            ..ed.snap
+                        },
+                        tol_m,
+                        None,
+                    )
+                });
+                state.edit_coalesced(id.0, |prj| {
+                    if let Some(r) = prj.routers.iter_mut().find(|r| r.id == id) {
+                        r.position = target;
+                    }
+                });
+            }
+            Some(Drag::RouterRotate(id)) => {
+                let angle = state
+                    .project
+                    .router(id)
+                    .and_then(|r| rotation_towards(r.position, p));
+                if let Some(angle) = angle {
+                    state.edit_coalesced(id.0.wrapping_mul(32).wrapping_add(9), |prj| {
+                        if let Some(r) = prj.routers.iter_mut().find(|r| r.id == id) {
+                            r.rotation_deg = angle;
+                        }
+                    });
+                }
+            }
             None => {}
         }
     }
@@ -433,6 +540,10 @@ fn interact_select(
         return;
     };
     if response.clicked_by(PointerButton::Primary) {
+        if let Some(id) = router_at(&state.project.routers, floor_id, p, tol_m) {
+            state.selection = Selection::Router(id);
+            return;
+        }
         state.selection = match hit_test(floor, p, tol_m) {
             Some(Hit::Opening(id)) => Selection::Opening(id),
             Some(Hit::Wall(id) | Hit::WallEnd(id, _)) => Selection::Wall(id),
@@ -652,26 +763,69 @@ fn polygon_centroid(poly: &[DVec2]) -> DVec2 {
     DVec2::new(cx, cy) / (6.0 * area)
 }
 
-/// Overlay layer: routers (placeholder markers until it-05) and, later, results.
+/// Overlay layer: routers and, later, results.
 fn draw_overlay(
     painter: &egui::Painter,
     rect: Rect,
     ed: &Editor,
     state: &AppState,
     floor_id: FloorId,
+    issues: &[(RouterId, Severity)],
 ) {
+    let view = ed.view;
     for r in state.project.routers.iter().filter(|r| r.floor == floor_id) {
-        let c = ed.view.to_screen(rect, r.position);
-        painter.circle_filled(c, 7.0, Color32::from_rgb(40, 120, 220));
+        let c = view.to_screen(rect, r.position);
+        let color = match issues
+            .iter()
+            .filter(|(id, _)| *id == r.id)
+            .map(|(_, s)| *s)
+            .max_by_key(|s| matches!(s, Severity::Error))
+        {
+            Some(Severity::Error) => Color32::from_rgb(220, 70, 60),
+            Some(Severity::Warning) => Color32::from_rgb(220, 160, 30),
+            None => Color32::from_rgb(40, 120, 220),
+        };
+        // Direction wedge of a directional antenna (beamwidth), in screen space (Y flipped).
+        if let AntennaPattern::Directional { beamwidth_deg, .. } = r.spec.pattern {
+            let reach = 46.0_f32;
+            let steps = 12;
+            let mut pts = vec![c];
+            for k in 0..=steps {
+                let a = r.rotation_deg - beamwidth_deg / 2.0
+                    + beamwidth_deg * f64::from(k) / f64::from(steps);
+                let d = direction(a);
+                pts.push(c + Vec2::new(d.x as f32, -d.y as f32) * reach);
+            }
+            painter.add(Shape::convex_polygon(
+                pts,
+                color.gamma_multiply(0.18),
+                Stroke::NONE,
+            ));
+        }
+        let dir = direction(r.rotation_deg);
+        let dir_s = Vec2::new(dir.x as f32, -dir.y as f32);
+        painter.line_segment([c, c + dir_s * 16.0], Stroke::new(2.5, color));
+        painter.circle_filled(c, 7.0, color);
         painter.circle_stroke(c, 7.0, Stroke::new(2.0, Color32::WHITE));
         painter.text(
             c + Vec2::new(10.0, -10.0),
             Align2::LEFT_BOTTOM,
             &r.name,
             FontId::proportional(12.0),
-            Color32::from_rgb(40, 120, 220),
+            color,
         );
+        if state.selection == Selection::Router(r.id) {
+            painter.circle_stroke(c, 11.0, Stroke::new(1.5, ed_accent()));
+            let h = c + dir_s * ROTATE_HANDLE_PX as f32;
+            painter.line_segment([c + dir_s * 16.0, h], Stroke::new(1.0, ed_accent()));
+            painter.circle_filled(h, 5.0, Color32::WHITE);
+            painter.circle_stroke(h, 5.0, Stroke::new(1.5, ed_accent()));
+        }
     }
+}
+
+fn ed_accent() -> Color32 {
+    Color32::from_rgb(60, 130, 240)
 }
 
 fn draw_tool_preview(
@@ -706,6 +860,20 @@ fn draw_tool_preview(
                     Color32::from_rgb(230, 150, 30),
                 );
             }
+        }
+        Tool::Router => {
+            let rp = snap(
+                p,
+                floor,
+                SnapConfig {
+                    endpoints: false,
+                    ..ed.snap
+                },
+                tol_m,
+                None,
+            );
+            let c = view.to_screen(rect, rp);
+            painter.circle_stroke(c, 8.0, Stroke::new(1.5, Color32::from_rgb(40, 120, 220)));
         }
         Tool::Door | Tool::Window => {
             let width = if ed.tools.tool == Tool::Door {

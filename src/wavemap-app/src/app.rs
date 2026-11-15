@@ -6,11 +6,13 @@ use std::path::{Path, PathBuf};
 use eframe::egui::{
     self, Align2, Context, Key, KeyboardShortcut, Modifiers, RichText, ViewportCommand,
 };
-use wavemap_core::{PersistError, load_project, save_project};
+use wavemap_core::router_db::default_user_db_path;
+use wavemap_core::{PersistError, RouterCatalog, load_project, save_project};
 
 use crate::i18n::t;
 use crate::state::{AppState, Selection, UserError};
 use crate::ui::canvas::{self, Editor};
+use crate::ui::panels::routers::{self, RoutersUi};
 use crate::ui::panels::{plan, validation};
 use crate::ui::tools::Tool;
 
@@ -31,17 +33,34 @@ pub struct WaveMapApp {
     allow_close: bool,
     last_title: String,
     show_validation: bool,
+    routers_ui: RoutersUi,
 }
 
 impl Default for WaveMapApp {
     fn default() -> Self {
+        let mut state =
+            AppState::new_empty(&t("project.default_name"), &t("floors.default_ground"));
+        let (catalog, warnings) = RouterCatalog::load(default_user_db_path());
+        state.catalog = catalog;
+        if !warnings.is_empty() {
+            // Never silent: skipped entries are listed in the error dialog.
+            state.error = Some(UserError {
+                key: "error.router_db_warning",
+                detail: warnings
+                    .iter()
+                    .map(|w| w.reason.clone())
+                    .collect::<Vec<_>>()
+                    .join("\n"),
+            });
+        }
         Self {
-            state: AppState::new_empty(&t("project.default_name"), &t("floors.default_ground")),
+            state,
             editor: Editor::default(),
             pending: None,
             allow_close: false,
             last_title: String::new(),
             show_validation: true,
+            routers_ui: RoutersUi::default(),
         }
     }
 }
@@ -158,6 +177,9 @@ impl WaveMapApp {
             Selection::Room(id) => {
                 self.state.edit(|p| p.remove_room(f, id));
             }
+            Selection::Router(id) => {
+                self.state.edit(|p| p.remove_router(id));
+            }
             Selection::None | Selection::UnnamedRoom(_) => {}
         }
     }
@@ -244,6 +266,7 @@ impl WaveMapApp {
             ui.menu_button(t("menu.view"), |ui| {
                 ui.checkbox(&mut self.editor.show_grid, t("view.grid"));
                 ui.checkbox(&mut self.show_validation, t("view.validation"));
+                ui.checkbox(&mut self.state.advanced, t("view.advanced"));
                 if ui.button(t("view.fit")).clicked() {
                     self.editor.view.needs_fit = true;
                     ui.close();
@@ -416,6 +439,15 @@ impl eframe::App for WaveMapApp {
                     plan::floors_panel(ui, &mut self.state, &mut self.editor);
                     ui.separator();
                     plan::tool_options(ui, &mut self.editor);
+                    ui.separator();
+                    routers::catalog_panel(
+                        ui,
+                        &mut self.routers_ui,
+                        &mut self.state,
+                        &mut self.editor,
+                    );
+                    ui.separator();
+                    routers::project_routers_panel(ui, &mut self.state);
                     ui.separator();
                     plan::properties_panel(ui, &mut self.state);
                 });

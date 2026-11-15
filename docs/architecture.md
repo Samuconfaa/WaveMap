@@ -270,6 +270,7 @@ implementazione originale). Nessun codice copyleft.
 | D20 | Storico a snapshot interi del `Project` (profondità 100); coalescenza per chiave: modifiche consecutive con la stessa chiave (trascinamento di un estremo o di un campo numerico, digitazione di un nome) sono un solo passo, chiuso quando il puntatore è rilasciato e nessun campo ha il focus | Semplice e corretto; i progetti sono piccoli. Il flag "modificato" è `project != salvato`, quindi annullare fino allo stato salvato lo azzera |
 | D21 | Le operazioni di rimozione (`remove_wall/opening/room/floor`) stanno in `core`, che mantiene l'integrità (rimuovere un muro toglie le sue aperture, rimuovere un piano toglie i suoi router); la UI non tocca i vettori direttamente per cancellare | Nessuna logica di dominio nella UI |
 | D22 | Stanze: la geometria resta derivata (D13). Un clic in una stanza rilevata senza nome la seleziona come "stanza senza nome"; il nome si assegna con un pulsante, che crea un `Room` con il punto cliccato come seme | Nessuna stanza viene creata da un semplice clic di selezione |
+| D23 | Router: la voce di catalogo viene copiata nell'istanza (snapshot); i router si agganciano solo alla griglia (mai agli estremi dei muri, per non finire dentro un muro). Il pattern settoriale è una proprietà dell'istanza, modificabile solo in modalità avanzata (flag di sessione) | Il progetto non dipende dal catalogo dell'utente; i parametri RF restano nascosti di default |
 
 ## Sicurezza e robustezza
 

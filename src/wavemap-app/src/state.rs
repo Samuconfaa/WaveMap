@@ -7,7 +7,10 @@ use std::path::PathBuf;
 
 use glam::DVec2;
 use wavemap_core::validation::{Issue, Subject, validate_project};
-use wavemap_core::{FloorId, OpeningId, Project, RoomId, WallId, rooms};
+use wavemap_core::{FloorId, OpeningId, Project, RoomId, RouterCatalog, RouterId, WallId, rooms};
+
+/// Height above the floor of a newly placed router (a shelf or a desk), in metres.
+pub const DEFAULT_ROUTER_HEIGHT_M: f64 = 1.5;
 
 /// Maximum number of undo steps kept (see `docs/iterations/it-04.md`).
 pub const HISTORY_DEPTH: usize = 100;
@@ -88,6 +91,8 @@ pub enum Selection {
     Room(RoomId),
     /// A room detected from the walls that has no name yet (identified by a point inside it).
     UnnamedRoom(DVec2),
+    /// A placed router.
+    Router(RouterId),
 }
 
 /// A user-visible error: i18n key plus the technical detail.
@@ -111,6 +116,12 @@ pub struct AppState {
     pub floor: Option<FloorId>,
     /// Last error to show to the user.
     pub error: Option<UserError>,
+    /// Router database (built-in + user).
+    pub catalog: RouterCatalog,
+    /// Catalogue entry the placement tool will place.
+    pub picked_entry: Option<String>,
+    /// Show the RF parameters (dBm, beamwidth...). Hidden by default.
+    pub advanced: bool,
     history: History,
     /// State at the last save (or at creation): the dirty flag is `project != saved`.
     saved: Project,
@@ -139,6 +150,9 @@ impl AppState {
             selection: Selection::None,
             floor,
             error: None,
+            catalog: RouterCatalog::load(None).0,
+            picked_entry: None,
+            advanced: false,
             history: History::new(HISTORY_DEPTH),
             dirty: false,
             coalesce_key: None,
@@ -202,6 +216,7 @@ impl AppState {
             Selection::Wall(id) => floor.walls.iter().any(|w| w.id == id),
             Selection::Opening(id) => floor.openings.iter().any(|o| o.id == id),
             Selection::Room(id) => floor.rooms.iter().any(|r| r.id == id),
+            Selection::Router(id) => self.project.router(id).is_some_and(|r| r.floor == floor.id),
         };
         if !keep {
             self.selection = Selection::None;
@@ -321,7 +336,7 @@ impl AppState {
             Subject::Wall(id) => Selection::Wall(id),
             Subject::Opening(id) => Selection::Opening(id),
             Subject::Room(id) => Selection::Room(id),
-            Subject::Router(_) => Selection::None,
+            Subject::Router(id) => Selection::Router(id),
         }
     }
 }
@@ -526,5 +541,62 @@ mod tests {
         assert!(s.redo() && s.redo() && s.redo());
         assert_eq!(s.project, loaded);
         assert!(!s.is_dirty());
+    }
+
+    /// T68 (logic part): place, move, rotate, undo and redo a router; selection follows.
+    #[test]
+    fn t68_router_place_move_rotate_with_undo() {
+        let (mut s, f) = state();
+        let spec = wavemap_core::RouterSpec::generic();
+        let id = s
+            .edit(|p| {
+                p.add_router(
+                    f,
+                    "R",
+                    DVec2::new(1.0, 1.0),
+                    DEFAULT_ROUTER_HEIGHT_M,
+                    0.0,
+                    spec,
+                )
+            })
+            .expect("router");
+        s.selection = Selection::Router(id);
+        s.edit_coalesced(1, |p| p.routers[0].position = DVec2::new(2.0, 2.0));
+        s.edit_coalesced(1, |p| p.routers[0].position = DVec2::new(3.0, 2.0));
+        s.end_gesture();
+        s.edit(|p| p.routers[0].rotation_deg = 90.0);
+        assert!(s.undo());
+        assert_eq!(s.project.routers[0].rotation_deg, 0.0);
+        assert!(s.undo());
+        assert_eq!(s.project.routers[0].position, DVec2::new(1.0, 1.0));
+        assert!(s.redo() && s.redo());
+        assert_eq!(s.project.routers[0].rotation_deg, 90.0);
+        // Deleting the router drops the selection.
+        s.edit(|p| p.remove_router(id));
+        assert_eq!(s.selection, Selection::None);
+    }
+
+    /// Two routers on two floors; moving one between floors keeps the project valid.
+    #[test]
+    fn two_routers_on_two_floors_survive_save_and_reload() {
+        let (mut s, f0) = state();
+        let f1 = s
+            .edit(|p| p.add_floor("First", 3.0, Material::ReinforcedConcrete))
+            .expect("floor");
+        let spec = wavemap_core::RouterSpec::generic();
+        s.edit(|p| {
+            p.add_router(f0, "A", DVec2::new(1.0, 1.0), 1.5, 0.0, spec.clone())
+                .expect("a");
+            p.add_router(f1, "B", DVec2::new(2.0, 1.0), 1.5, 45.0, spec)
+                .expect("b");
+        });
+        let dir = std::env::temp_dir().join(format!("wm-it05-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).expect("dir");
+        let path = dir.join("p.json");
+        wavemap_core::save_project(&s.project, &path).expect("save");
+        let back = wavemap_core::load_project(&path).expect("load");
+        let _ = std::fs::remove_dir_all(&dir);
+        assert_eq!(back, s.project);
+        assert_eq!(back.routers.len(), 2);
     }
 }

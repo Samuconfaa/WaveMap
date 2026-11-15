@@ -172,7 +172,7 @@ pub fn tool_options(ui: &mut Ui, ed: &mut Editor) {
     }
 }
 
-fn xy_row(ui: &mut Ui, label: &str, v: &mut DVec2) -> bool {
+pub(super) fn xy_row(ui: &mut Ui, label: &str, v: &mut DVec2) -> bool {
     let mut changed = false;
     ui.horizontal(|ui| {
         ui.label(label);
@@ -208,6 +208,7 @@ pub fn properties_panel(ui: &mut Ui, state: &mut AppState) {
         Selection::Opening(id) => opening_properties(ui, state, fid, id),
         Selection::Room(id) => room_properties(ui, state, fid, id),
         Selection::UnnamedRoom(p) => unnamed_room_properties(ui, state, fid, p),
+        Selection::Router(id) => super::routers::router_properties(ui, state, id),
     }
 }
 

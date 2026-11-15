@@ -4,7 +4,7 @@
 
 use glam::DVec2;
 use wavemap_core::geometry::{point_segment_distance, project_param};
-use wavemap_core::{Floor, OpeningId, WallId};
+use wavemap_core::{Floor, FloorId, OpeningId, RouterId, RouterInstance, WallId};
 
 /// The active tool.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -18,17 +18,20 @@ pub enum Tool {
     Door,
     /// Place windows.
     Window,
+    /// Place routers.
+    Router,
     /// Delete what is clicked.
     Delete,
 }
 
 impl Tool {
     /// All tools, in toolbar order.
-    pub const ALL: [Tool; 5] = [
+    pub const ALL: [Tool; 6] = [
         Tool::Select,
         Tool::Wall,
         Tool::Door,
         Tool::Window,
+        Tool::Router,
         Tool::Delete,
     ];
 
@@ -39,6 +42,7 @@ impl Tool {
             Tool::Wall => "tool.wall",
             Tool::Door => "tool.door",
             Tool::Window => "tool.window",
+            Tool::Router => "tool.router",
             Tool::Delete => "tool.delete",
         }
     }
@@ -50,6 +54,7 @@ impl Tool {
             Tool::Wall => "tool.wall.hint",
             Tool::Door => "tool.door.hint",
             Tool::Window => "tool.window.hint",
+            Tool::Router => "tool.router.hint",
             Tool::Delete => "tool.delete.hint",
         }
     }
@@ -198,6 +203,38 @@ pub fn opening_placement(
         })
 }
 
+/// Distance of the rotation handle from the router centre, in screen pixels.
+pub const ROTATE_HANDLE_PX: f64 = 30.0;
+
+/// The router of `floor` under `p` (closest within `tol_m`).
+pub fn router_at(
+    routers: &[RouterInstance],
+    floor: FloorId,
+    p: DVec2,
+    tol_m: f64,
+) -> Option<RouterId> {
+    routers
+        .iter()
+        .filter(|r| r.floor == floor)
+        .map(|r| (r.position.distance(p), r.id))
+        .filter(|(d, _)| *d <= tol_m)
+        .min_by(|a, b| a.0.total_cmp(&b.0))
+        .map(|(_, id)| id)
+}
+
+/// Unit vector of an orientation in degrees counter-clockwise from +X.
+pub fn direction(rotation_deg: f64) -> DVec2 {
+    let r = rotation_deg.to_radians();
+    DVec2::new(r.cos(), r.sin())
+}
+
+/// Orientation (whole degrees, in `(-180, 180]`) that points from `center` towards `p`; `None`
+/// if `p` is on the centre.
+pub fn rotation_towards(center: DVec2, p: DVec2) -> Option<f64> {
+    let d = p - center;
+    (d.length() > 1e-9).then(|| d.y.atan2(d.x).to_degrees().round())
+}
+
 /// Default width of a new door in metres.
 pub const DOOR_WIDTH_M: f64 = 0.9;
 /// Default width of a new window in metres.
@@ -213,6 +250,10 @@ pub enum Drag {
     WallEnd(WallId, End),
     /// A whole wall, moved by the pointer delta.
     Wall(WallId),
+    /// A router, moved to the pointer.
+    Router(RouterId),
+    /// The orientation of a router, set by the rotation handle.
+    RouterRotate(RouterId),
 }
 
 /// Transient state of the tools.
@@ -264,6 +305,29 @@ mod tests {
 
     fn floor() -> Floor {
         apartment_2br().floors.remove(0)
+    }
+
+    #[test]
+    fn router_hit_and_rotation() {
+        let mut prj = apartment_2br();
+        let f = prj.floors[0].id;
+        let id = prj
+            .add_router(
+                f,
+                "r",
+                v(2.0, 2.0),
+                1.5,
+                0.0,
+                wavemap_core::RouterSpec::generic(),
+            )
+            .unwrap();
+        assert_eq!(router_at(&prj.routers, f, v(2.1, 2.0), 0.2), Some(id));
+        assert_eq!(router_at(&prj.routers, f, v(3.0, 2.0), 0.2), None);
+        assert_eq!(rotation_towards(v(2.0, 2.0), v(2.0, 5.0)), Some(90.0));
+        assert_eq!(rotation_towards(v(2.0, 2.0), v(0.0, 2.0)), Some(180.0));
+        assert_eq!(rotation_towards(v(2.0, 2.0), v(2.0, 2.0)), None);
+        let d = direction(90.0);
+        assert!(d.x.abs() < 1e-12 && (d.y - 1.0).abs() < 1e-12);
     }
 
     fn v(x: f64, y: f64) -> DVec2 {

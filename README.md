@@ -22,7 +22,7 @@ potenza ricevuta (dBm), il throughput stimato (Mbps) e le zone morte.
 - Export: heatmap PNG, progetto JSON.
 - Tutto locale: nessuna chiamata di rete.
 
-Stato: it-01, it-02 e it-03 completate (workspace, modello di dominio e validazione, persistenza e database router); it-04 (editor della pianta) implementata, in attesa di prova manuale; sviluppo in corso (vedi `docs/plan.md`).
+Stato: it-01, it-02 e it-03 completate (workspace, modello di dominio e validazione, persistenza e database router); it-04 (editor della pianta) completata e fusa; it-05 (router sulla pianta) implementata, in attesa di prova manuale del trascinamento; sviluppo in corso (vedi `docs/plan.md`).
 
 ## Setup
 

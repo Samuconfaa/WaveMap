@@ -131,6 +131,15 @@ mod tests {
             ]
             .map(IssueKind::i18n_key),
         );
+        keys.extend(
+            [
+                wavemap_core::WifiStandard::N,
+                wavemap_core::WifiStandard::Ac,
+                wavemap_core::WifiStandard::Ax,
+                wavemap_core::WifiStandard::Be,
+            ]
+            .map(crate::ui::panels::routers::standard_key),
+        );
         for tool in crate::ui::tools::Tool::ALL {
             keys.push(tool.i18n_key());
             keys.push(tool.hint_key());
@@ -144,6 +153,11 @@ mod tests {
             "persist.migration",
             "persist.invalid",
             "error.invalid_value",
+            "router.err.tx_zero",
+            "router.err.model_empty",
+            "router.power.low",
+            "router.power.medium",
+            "router.power.high",
             "prop.door",
             "prop.window",
         ]);
