@@ -1,7 +1,8 @@
 //! Propagation engine for WaveMap RF (behind the `PropagationModel` trait).
 //!
-//! it-06: direct path only (`RayTracing2D`), wall and slab losses, best server, background
-//! jobs with progress and cancellation. Reflections and diffraction arrive in it-07 / it-08.
+//! `RayTracing2D`: direct path (it-06) plus specular reflections up to order 2 (it-07), wall
+//! and slab losses, incoherent sum, best server, background jobs with progress and
+//! cancellation. Diffraction arrives in it-08.
 #![forbid(unsafe_code)]
 #![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used))]
 
@@ -12,6 +13,7 @@ pub mod job;
 pub mod model_trait;
 pub mod pathloss;
 pub mod ray_tracing;
+pub mod reflections;
 pub mod scene;
 pub mod walls;
 

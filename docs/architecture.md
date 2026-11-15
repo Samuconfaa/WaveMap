@@ -159,10 +159,17 @@ Valori di default (indicativi, da validare con la calibrazione; riferimento di c
 | Legno | 4 cm | 0.40 | 0.60 | 10 | 6 / 9 |
 
 ### Riflessioni (metodo delle immagini)
-Fino a ordine `R` (default 2). Per ogni router si generano le immagini speculari rispetto ai segmenti; per
-ogni ricevitore si valida il percorso controllando che i punti di riflessione cadano sul segmento. Ogni
-riflessione applica la perdita di riflessione del materiale (tabella). Le tratte attraversano altri muri
-con la perdita di trasmissione normale. Riflessioni sulle aperture non sono modellate (si usa il muro).
+Fino a ordine `R` (default 2, `SimSettings::max_reflection_order`, 0 = solo percorso diretto). Per ogni router si
+generano una sola volta le immagini speculari rispetto ai segmenti della scena (`sim::reflections::ImageSet`); per
+ogni ricevitore si valida il percorso a ritroso: la retta ricevitore → immagine deve attraversare il segmento
+riflettente (semi-aperto `[a, b)`, lato corretto), e per l'ordine 2 la retta dal secondo punto alla prima immagine
+deve attraversare il primo segmento. Ogni riflessione applica la perdita di riflessione del materiale (tabella,
+dB piatti, indipendenti dall'angolo). Le tratte attraversano gli altri muri con la perdita di trasmissione normale.
+Si riflette su ogni segmento della scena: finestre e porte chiuse riflettono con il materiale dell'apertura (non con
+quello del muro); un varco di porta aperta non riflette. Si scartano le coppie di segmenti collineari consecutive.
+`Path` è una polilinea di vertici (router, punti di riflessione, ricevitore) con perdita extra: la stessa struttura
+ospiterà i percorsi diffratti (it-08). La potenza di un raggio usa la lunghezza totale del percorso per la perdita di
+distanza e la direzione della prima tratta per il pattern d'antenna.
 
 ### Diffrazione (UTD con diffrazione multipla)
 Gli spigoli sono gli estremi dei segmenti (wedge). Un'estremità libera è un semipiano (`n = 2`); uno spigolo
@@ -175,8 +182,8 @@ conduttrici per `D`; i muri hanno spessore trascurabile ai fini della diffrazion
 mediana); polarizzazione mediata; **nessun percorso misto** riflessione+diffrazione in v1.
 
 ### Combinazione dei raggi
-Somma **incoerente** delle potenze in mW (in `f64`), nessun fading veloce. Si scartano i raggi sotto −110 dBm e si
-tengono al massimo i 64 più forti per cella. L'ordine di somma è fisso (per tipo e per indice) per garantire il
+Somma **incoerente** delle potenze in mW (in `f64`), nessun fading veloce. Si scartano i raggi sotto −110 dBm (diretto compreso: senza raggi sopra soglia la cella vale −200 dBm) e si
+tengono al massimo i 64 più forti per cella e per router (`combine::combine_rays`). L'ordine di somma è fisso (per tipo e per indice) per garantire il
 determinismo.
 
 ### Più router e più piani

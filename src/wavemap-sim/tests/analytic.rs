@@ -123,6 +123,7 @@ fn t12_changed_table_value_is_used() {
 #[test]
 fn open_door_does_not_attenuate_but_closed_one_does() {
     let mut prj = apartment_2br();
+    prj.settings.max_reflection_order = 0; // direct path only
     let f = prj.floors[0].id;
     // First door: wall x = 6, offset 1.5..2.4 -> y = 1.95 is in the middle.
     let router = prj.routers[0].id;
@@ -201,7 +202,8 @@ fn t24_tie_goes_to_the_lowest_index() {
 
 #[test]
 fn t25_other_floor_adds_slab_loss_and_3d_distance() {
-    let prj = townhouse_2floor();
+    let mut prj = townhouse_2floor();
+    prj.settings.max_reflection_order = 0; // direct path only
     let ground = prj.floors[0].id;
     let upper = prj.floors[1].id;
     // Router: ground floor (2, 3), 1.5 m high -> z = 1.5. Receiver: upper floor, 1.0 m above
