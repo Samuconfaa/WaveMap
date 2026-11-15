@@ -3,6 +3,7 @@
 
 mod app;
 mod i18n;
+mod jobs;
 mod state;
 mod ui;
 

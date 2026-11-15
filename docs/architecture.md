@@ -51,9 +51,14 @@ pub trait PropagationModel: Send + Sync {
     fn simulate_floor(&self, scene: &Scene, req: &SimRequest, ctl: &JobControl)
         -> Result<FloorResult, SimError>;
     /// Potenza in un singolo punto (usata dalla calibrazione e dai test).
-    fn received_power_dbm(&self, scene: &Scene, req: &SimRequest, rx: RxPoint) -> f64;
+    fn received_power_dbm(&self, scene: &Scene, req: &SimRequest, router: usize, rx: DVec2) -> f64;
 }
 ```
+
+> **it-06.** La firma reale di `received_power_dbm` ha in più l'indice del router (`router`, posizione in
+> `SimRequest::routers`): la potenza del miglior server è il massimo su tutti i router, quindi il punto
+> singolo serve per router (calibrazione e test). `SimRequest::from_project` congela il progetto in
+> uno snapshot e precalcola, per router, la perdita dei solai verso il piano simulato.
 
 `SimRequest` contiene: snapshot dei router, banda, tabelle (attenuazione, riflessione, solaio),
 esponente `n`, livello di qualità (ordini, risoluzione), sensibilità. La `Scene` **non dipende dalle
@@ -123,14 +128,23 @@ intersezioni con i muri sono calcolate in 2D.
 (default 2.0, calibrabile, intervallo 1.5-4.0). Frequenze di banda: 2.45 GHz e 5.50 GHz (configurabili).
 `FSPL(1 m)` ≈ 40.2 dB a 2.45 GHz e ≈ 47.3 dB a 5.50 GHz.
 
+Sotto 1 m la perdita è mantenuta al valore di 1 m (`MIN_DISTANCE_M`): il modello di campo lontano non vale
+più vicino, e `log10(0)` non è definito.
+
 ### Potenza ricevuta
 `P_rx = P_tx + G_tx(θ) + G_rx − PL − Σ L_muri − L_solai` con `G_rx = 0 dBi` (client generico, configurabile).
 Esempio di verifica (T14): TX 20 dBm, G 3 dBi, 5 m, 2.45 GHz, `n = 2`: `P_rx ≈ −31.2 dBm`.
 
+### Diagramma d'antenna (it-06)
+Omnidirezionale: 0 dB. Settoriale (`Directional`): `g(Δ) = max(−12·(Δ/larghezza)², −front_to_back)` con `Δ` angolo tra la
+direzione del ricevitore e l'orientamento del router (−3 dB a metà larghezza di fascio, definizione di mezza
+potenza). Gaussiana semplificata scelta per v1; non riproduce lobi laterali.
+
 ### Perdita nei muri
 Per ogni attraversamento di un muro: `L = a[materiale, banda] · spessore_cm / max(|cos θ|, 0.2)`, dove `θ`
 è l'angolo tra il raggio e la normale del muro (l'obliquità allunga il percorso nel materiale; il limite
-0.2 evita valori irrealistici ai raggi radenti). Se l'attraversamento cade in un'**apertura**, si usa il materiale
+0.2 evita valori irrealistici ai raggi radenti). Un ricevitore (o un router) esattamente su un muro non lo attraversa; i segmenti sono semiaperti `[a, b)`, quindi un
+raggio che passa dal giunto tra due pezzi dello stesso muro è contato una volta sola. Se l'attraversamento cade in un'**apertura**, si usa il materiale
 e lo spessore dell'apertura; una **porta aperta** non attenua (il muro è spezzato in due segmenti con
 estremità libere, che diventano spigoli per la diffrazione).
 
@@ -167,7 +181,7 @@ determinismo.
 
 ### Più router e più piani
 - **Miglior server**: per cella si prende il router con la potenza maggiore e si registra l'indice del router.
-- **Tra piani**: per un ricevitore su un piano diverso dal router, la sorgente viene proiettata sul piano del ricevitore e i raggi 2D usano i muri del piano del ricevitore. Si aggiunge `L_solai = Σ (perdita del solaio attraversato)` (materiale del solaio per piano, per banda) e si usa la distanza 3D. È un'approssimazione grossolana (errore maggiore del caso stesso piano).
+- **Tra piani**: per un ricevitore su un piano diverso dal router, la sorgente viene proiettata sul piano del ricevitore e i raggi 2D usano i muri del piano del ricevitore. Il solaio appartiene al piano che sta sopra (`Floor::slab_material` = solaio *sotto* quel piano): da A a B si attraversano i solai dei piani con quota in `(quota(A), quota(B)]`, in entrambe le direzioni. Si aggiunge `L_solai = Σ (perdita del solaio attraversato)` (materiale del solaio per piano, per banda) e si usa la distanza 3D. È un'approssimazione grossolana (errore maggiore del caso stesso piano).
 
 ### Throughput
 `Mbps = streams × rate_per_stream(standard, larghezza, MCS) × efficienza_MAC` con MCS scelto dalla tabella di
@@ -235,7 +249,7 @@ migrazione ha un test con un file fixture. Formati dettagliati in `docs/api-note
 | `csv` | Parsing robusto del CSV di misure | Parser manuale (fragile) |
 | `png` | Scrittura PNG minimale | `image` (più pesante, non serve) |
 | `rfd` | Dialoghi file nativi (**it-04**, versione 0.17, feature `xdg-portal` su Linux per non richiedere GTK; chiamate sincrone sul thread UI, accettabile perché il dialogo è modale) | Dialoghi egui custom |
-| `rayon` | Parallelismo data-parallel semplice | Thread manuali |
+| `rayon` | Parallelismo data-parallel semplice (**it-06**, solo in `wavemap-sim`; una pool dedicata per job con `n−1` thread, righe della griglia indipendenti) | Thread manuali |
 | `thiserror`, `anyhow` | Errori tipizzati / ai confini | Enum scritti a mano |
 | `glam` | Vettori 2D/3D `f64` leggeri, nessuna numerica pesante | `nalgebra` (più pesante), `geo` (dipendenza grande, non serve) |
 | `directories` | Percorso corretto della cartella di configurazione su 3 OS (aggiunta rispetto all'elenco iniziale; **confermata in it-03**: usata per DB router utente e preferenze, versione 6) | Percorso hardcoded o variabili d'ambiente (non portabile) |

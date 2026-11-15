@@ -161,6 +161,19 @@ mod tests {
             "prop.door",
             "prop.window",
         ]);
+        keys.extend(
+            [
+                wavemap_sim::SimError::Cancelled,
+                wavemap_sim::SimError::NoRouters,
+                wavemap_sim::SimError::EmptyFloor,
+                wavemap_sim::SimError::FloorNotFound,
+                wavemap_sim::SimError::GridTooLarge { cells: 0 },
+                wavemap_sim::SimError::WorkerLost,
+            ]
+            .iter()
+            .map(wavemap_sim::SimError::i18n_key),
+        );
+        keys.push("sim.err.invalid");
         for k in keys {
             assert!(tb.it.contains_key(k), "missing it key {k}");
             assert!(tb.en.contains_key(k), "missing en key {k}");

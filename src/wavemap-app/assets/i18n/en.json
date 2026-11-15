@@ -140,5 +140,21 @@
   "error.router_db": "Could not update the router catalogue",
   "error.router_db_warning": "Some router catalogue entries were skipped",
   "view.advanced": "Advanced mode (RF parameters)",
-  "prop.position": "Position"
+  "prop.position": "Position",
+  "sim.run": "Simulate",
+  "sim.cancel": "Cancel simulation",
+  "sim.running": "Simulating",
+  "sim.band": "Band",
+  "sim.band.2_4": "2.4 GHz",
+  "sim.band.5": "5 GHz",
+  "sim.clear": "Hide result",
+  "sim.debug_note": "Provisional grayscale view (lighter = stronger signal). Not the final map.",
+  "sim.stale": "Result out of date: the plan changed after the simulation.",
+  "sim.err.cancelled": "Simulation cancelled",
+  "sim.err.no_routers": "Add at least one router before simulating",
+  "sim.err.empty_floor": "The floor has no walls: draw at least one room before simulating",
+  "sim.err.floor_not_found": "Floor not found",
+  "sim.err.grid_too_large": "The area is too large for the chosen resolution",
+  "sim.err.invalid": "Invalid simulation parameters",
+  "sim.err.worker_lost": "The simulation stopped unexpectedly"
 }

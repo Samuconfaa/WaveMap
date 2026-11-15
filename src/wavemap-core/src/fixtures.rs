@@ -85,3 +85,89 @@ pub fn apartment_2br() -> Project {
     }
     prj
 }
+
+/// Two-floor townhouse, 8 m x 6 m per floor, 3 m between levels. Ground floor: brick shell,
+/// one drywall partition with an open doorway, router in the hall. First floor: brick shell
+/// and one drywall partition with a closed door. The slab below the first floor is concrete.
+pub fn townhouse_2floor() -> Project {
+    let mut prj = Project::new("townhouse_2floor");
+    #[allow(clippy::expect_used)]
+    {
+        let t = Material::Drywall.default_thickness_cm();
+        let ground = prj
+            .add_floor("Ground floor", 0.0, Material::ReinforcedConcrete)
+            .expect("valid floor");
+        add_rect_walls(&mut prj, ground, (0.0, 0.0), (8.0, 6.0), Material::Brick);
+        let part0 = prj
+            .add_wall(ground, p(4.0, 0.0), p(4.0, 6.0), Material::Drywall, t)
+            .expect("valid wall");
+        prj.add_opening(
+            ground,
+            part0,
+            OpeningKind::Door,
+            2.5,
+            0.9,
+            Material::Wood,
+            4.0,
+            true,
+        )
+        .expect("valid door");
+        prj.add_room(ground, "Kitchen", p(2.0, 3.0))
+            .expect("valid room");
+        prj.add_room(ground, "Living room", p(6.0, 3.0))
+            .expect("valid room");
+
+        let upper = prj
+            .add_floor("First floor", 3.0, Material::ReinforcedConcrete)
+            .expect("valid floor");
+        add_rect_walls(&mut prj, upper, (0.0, 0.0), (8.0, 6.0), Material::Brick);
+        let part1 = prj
+            .add_wall(upper, p(0.0, 3.0), p(8.0, 3.0), Material::Drywall, t)
+            .expect("valid wall");
+        prj.add_opening(
+            upper,
+            part1,
+            OpeningKind::Door,
+            3.0,
+            0.9,
+            Material::Wood,
+            4.0,
+            false,
+        )
+        .expect("valid door");
+        prj.add_room(upper, "Bedroom 1", p(4.0, 1.5))
+            .expect("valid room");
+        prj.add_room(upper, "Bedroom 2", p(4.0, 4.5))
+            .expect("valid room");
+
+        prj.add_router(
+            ground,
+            "Router",
+            p(2.0, 3.0),
+            1.5,
+            0.0,
+            RouterSpec::generic(),
+        )
+        .expect("valid router");
+    }
+    prj
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::validation::validate_project;
+
+    #[test]
+    fn reference_plans_are_valid() {
+        assert!(validate_project(&apartment_2br()).is_empty());
+        let t = townhouse_2floor();
+        assert!(
+            validate_project(&t).is_empty(),
+            "{:?}",
+            validate_project(&t)
+        );
+        assert_eq!(t.floors.len(), 2);
+        assert!(t.check_integrity().is_ok());
+    }
+}

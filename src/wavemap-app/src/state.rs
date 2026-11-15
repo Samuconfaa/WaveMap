@@ -183,6 +183,11 @@ impl AppState {
         self.touch();
     }
 
+    /// Counter incremented on every change of the project (keys caches and simulation results).
+    pub fn revision(&self) -> u64 {
+        self.rev
+    }
+
     /// Unsaved changes?
     pub fn is_dirty(&self) -> bool {
         self.dirty
