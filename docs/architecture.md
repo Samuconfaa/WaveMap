@@ -38,8 +38,8 @@ dipendono solo da `PropagationModel` e dalle tabelle di parametri.
 | `sim::throughput`, `deadzone` | Mapping potenza → Mbps (tabella), maschera zone morte |
 | `sim::job`, `degrade` | `JobControl` (cancellazione, progresso), stima del costo e scala di degradazione |
 | `sim::calibration` | Obiettivo, Nelder-Mead, report residuo |
-| `app::state`, `jobs` | Stato, storico a snapshot, thread di lavoro e canali |
-| `app::ui::*` | Canvas, strumenti, pannelli, colormap, legenda |
+| `app::state`, `jobs` | `AppState` (progetto, storico a snapshot di profondità 100 con coalescenza per gesto, selezione, flag modificato, cache di stanze e controlli per revisione); thread di lavoro e canali (it-08) |
+| `app::ui::*` | `canvas` (trasformazione mondo↔schermo con Y verso l'alto, griglia, disegno a livelli: piano / overlay router e risultati), `tools` (snap, hit-test, macchina a stati, tutto in metri e testato senza UI), `panels::{plan,validation}`; colormap e legenda in it-09 |
 | `app::export` | PNG (screenshot egui con ritaglio; export CPU di riserva) e JSON |
 | `app::i18n` | Tabelle IT/EN in JSON, funzione `t(key)` |
 
@@ -234,7 +234,7 @@ migrazione ha un test con un file fixture. Formati dettagliati in `docs/api-note
 | `serde`, `serde_json` | Formati JSON versionati. Feature `float_roundtrip` obbligatoria (it-03): senza, il parser di default può sbagliare di 1 ULP e il round-trip non è identico (trovato da E15) | Formati binari (non leggibili/diffabili) |
 | `csv` | Parsing robusto del CSV di misure | Parser manuale (fragile) |
 | `png` | Scrittura PNG minimale | `image` (più pesante, non serve) |
-| `rfd` | Dialoghi file nativi | Dialoghi egui custom |
+| `rfd` | Dialoghi file nativi (**it-04**, versione 0.17, feature `xdg-portal` su Linux per non richiedere GTK; chiamate sincrone sul thread UI, accettabile perché il dialogo è modale) | Dialoghi egui custom |
 | `rayon` | Parallelismo data-parallel semplice | Thread manuali |
 | `thiserror`, `anyhow` | Errori tipizzati / ai confini | Enum scritti a mano |
 | `glam` | Vettori 2D/3D `f64` leggeri, nessuna numerica pesante | `nalgebra` (più pesante), `geo` (dipendenza grande, non serve) |
@@ -267,6 +267,9 @@ implementazione originale). Nessun codice copyleft.
 | D17 | File di progetto = DTO `schema_v1` separati dai tipi di dominio, tabelle come mappe per nome di materiale, enum `snake_case` | Il formato su disco non cambia se si rinominano campi del dominio; ordine interno delle tabelle non esposto |
 | D18 | Caricamento = dimensione → parse → migrazione in memoria → DTO → dominio → `check_integrity`; salvataggio rifiuta progetti non integri | `serde_json` scrive NaN come `null` senza errore: va bloccato prima |
 | D19 | DB router: voce = `RouterEntry` (guadagno unico, larghezze di canale opzionali con default 40/160 MHz, pattern omni); il progetto conserva `RouterSpec` completo; DB utente non sovrascrive id incorporati; se il DB utente è illeggibile non viene mai riscritto | Evita perdita dati dell'utente; l'app parte comunque con i router incorporati |
+| D20 | Storico a snapshot interi del `Project` (profondità 100); coalescenza per chiave: modifiche consecutive con la stessa chiave (trascinamento di un estremo o di un campo numerico, digitazione di un nome) sono un solo passo, chiuso quando il puntatore è rilasciato e nessun campo ha il focus | Semplice e corretto; i progetti sono piccoli. Il flag "modificato" è `project != salvato`, quindi annullare fino allo stato salvato lo azzera |
+| D21 | Le operazioni di rimozione (`remove_wall/opening/room/floor`) stanno in `core`, che mantiene l'integrità (rimuovere un muro toglie le sue aperture, rimuovere un piano toglie i suoi router); la UI non tocca i vettori direttamente per cancellare | Nessuna logica di dominio nella UI |
+| D22 | Stanze: la geometria resta derivata (D13). Un clic in una stanza rilevata senza nome la seleziona come "stanza senza nome"; il nome si assegna con un pulsante, che crea un `Room` con il punto cliccato come seme | Nessuna stanza viene creata da un semplice clic di selezione |
 
 ## Sicurezza e robustezza
 

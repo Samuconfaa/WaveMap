@@ -106,6 +106,53 @@ mod tests {
         assert!(!it.is_empty());
     }
 
+    /// Every key produced by core enums or the tools exists in both languages.
+    #[test]
+    fn keys_used_by_enums_are_translated() {
+        use wavemap_core::validation::IssueKind;
+        let tb = tables();
+        let mut keys: Vec<&str> = Vec::new();
+        keys.extend(wavemap_core::Material::ALL.iter().map(|m| m.i18n_key()));
+        keys.extend(
+            [
+                IssueKind::WallZeroLength,
+                IssueKind::WallInvalidThickness,
+                IssueKind::WallFreeEnd,
+                IssueKind::WallOverlap,
+                IssueKind::OpeningExceedsWall,
+                IssueKind::OpeningInvalid,
+                IssueKind::RoomDegenerate,
+                IssueKind::RoomNotEnclosed,
+                IssueKind::RouterOutsideFootprint,
+                IssueKind::RouterInsideWall,
+                IssueKind::RouterNotInRoom,
+                IssueKind::NoRouters,
+                IssueKind::InvalidParameter,
+            ]
+            .map(IssueKind::i18n_key),
+        );
+        for tool in crate::ui::tools::Tool::ALL {
+            keys.push(tool.i18n_key());
+            keys.push(tool.hint_key());
+        }
+        keys.extend([
+            "persist.io",
+            "persist.too_large",
+            "persist.corrupt",
+            "persist.missing_version",
+            "persist.future_version",
+            "persist.migration",
+            "persist.invalid",
+            "error.invalid_value",
+            "prop.door",
+            "prop.window",
+        ]);
+        for k in keys {
+            assert!(tb.it.contains_key(k), "missing it key {k}");
+            assert!(tb.en.contains_key(k), "missing en key {k}");
+        }
+    }
+
     #[test]
     fn locale_parsing() {
         assert_eq!(Lang::from_locale("en_US.UTF-8"), Some(Lang::En));

@@ -61,7 +61,7 @@ Valori analitici di riferimento (default: 2.45 GHz / 5.50 GHz, `n = 2`, TX 20 dB
 | T43 | Persistenza | Schema più recente | Fixture con versione futura | Errore con versione richiesta/supportata | A | 03 | ✅ | EC-08 · `t43_future_schema_is_rejected_with_versions` |
 | T44 | Persistenza | JSON corrotto | File troncato | Errore chiaro, nessun crash | A | 03 | ✅ | `t44_*` (troncato, vuoto, binario, file mancante) |
 | T45 | Persistenza | Salvataggio atomico | Errore simulato in scrittura | File precedente intatto | A | 03 | ✅ | EC-13 · `persistence::tests::t45_failed_atomic_write_keeps_previous_content` · `t45_failed_save_keeps_previous_file` |
-| T46 | Editor | Annulla/ripristina | Sequenza di 20 modifiche | Stati coincidenti in annulla e ripristina; coalescenza dei trascinamenti | A | 04 | ⬜ | |
+| T46 | Editor | Annulla/ripristina | Sequenza di 20 modifiche | Stati coincidenti in annulla e ripristina; coalescenza dei trascinamenti | A | 04 | ✅ | `state::tests::t46_twenty_edits_undo_and_redo_match`, `t46_drag_is_coalesced_into_one_step` |
 | T47 | Router DB | DB incorporato | Caricare all'avvio | Versione letta, voci valide | A | 03 | ✅ | `t47_embedded_db_loads_with_valid_entries` |
 | T48 | Router DB | Voce con TX zero o mancante | Voce non valida | Scartata con avviso, le altre caricate | A | 03 | ✅ | EC-06 · `t48_t50_invalid_entries_are_discarded_with_a_warning_and_the_rest_loads` |
 | T49 | Router DB | Voce personalizzata | Aggiungere e riavviare | Voce presente | A | 03 | ✅ | `t49_custom_entry_survives_a_restart` |
@@ -84,8 +84,8 @@ Valori analitici di riferimento (default: 2.45 GHz / 5.50 GHz, `n = 2`, TX 20 dB
 | T66 | Regressione | `apartment_2br` | Simulare con default | Valori sulle sonde entro ±0.5 dB dai golden | A | 12 | ⬜ | |
 | T67 | Regressione | `townhouse_2floor` | Simulare con default | Valori sulle sonde entro ±0.5 dB dai golden | A | 12 | ⬜ | |
 | T68 | Router | Posizionamento | Piazzare, spostare, ruotare | Posizione/orientamento aggiornati, annulla funziona | M | 05 | ⬜ | |
-| T69 | Editor | Disegno e materiali | Disegnare muro, porta, finestra | Oggetti creati con materiale e spessore | M | 04 | ⬜ | |
-| T70 | Editor | Rilevamento stanze | Chiudere un ciclo | Stanza rilevata, rinominabile | A | 04 | ⬜ | |
+| T69 | Editor | Disegno e materiali | Disegnare muro, porta, finestra | Oggetti creati con materiale e spessore | M | 04 | ✅ | Eseguito su macOS pilotando l'app (clic reali, 15 nov 2026): casa 9×4 m con 2 tramezzi, porta e finestra, partizione cambiata in cartongesso; annulla/ripristino da tastiera; salva (dialogo nativo) e riapri identica. Limiti: solo macOS, nessun test di Windows/Linux |
+| T70 | Editor | Rilevamento stanze | Chiudere un ciclo | Stanza rilevata, rinominabile | A | 04 | ✅ | `closing_a_loop_detects_a_room`, `three_room_house_survives_save_and_reload` (3 stanze da cicli chiusi, nome assegnato e salvato). Rinomina dal pannello provata a mano (Salotto, Camera) e ricaricata |
 
 ## Casi limite aggiuntivi
 
