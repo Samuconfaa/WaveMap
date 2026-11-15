@@ -242,20 +242,50 @@ Report: RMSE, MAE, bias, massimo errore assoluto, prima e dopo, su addestramento
 
 ### Degradazione controllata
 
-Stima del costo con una sonda su 64 celle campione (stessa pool rayon) e scelta del primo livello con tempo previsto ≤ 80% del budget:
+Stima del costo con una sonda su 64 celle campione (reticolo 8×8 di centri cella, stessa pool rayon) e scelta del primo livello con tempo previsto ≤ 80% del budget
+(`SimSettings::time_budget_s`, default 60 s). La stima è `t_preparazione + t_64_celle × celle/64`: la preparazione (immagini, catene di
+diffrazione per router) si misura a parte perché non scala con la griglia. I livelli sono **tetti** sulle impostazioni dell'utente
+(non alzano mai un ordine né raffinano la griglia); L0 è la configurazione così com'è, e i livelli che non cambiano nulla per quella
+configurazione vengono saltati (né sondati né usati per un riavvio).
 
 | Livello | Riflessioni R | Diffrazioni D | Risoluzione |
 |---|---|---|---|
-| L0 | 2 | 2 | configurata (0.25 m) |
+| L0 | configurata (default 2) | configurata (default 2) | configurata (0.25 m) |
 | L1 | 2 | 1 | configurata |
 | L2 | 1 | 1 | configurata |
 | L3 | 1 | 1 | ×2 |
 | L4 | 1 | 0 | ×2 |
 | L5 | 0 | 0 | ×4 (max 1.0 m) |
 
-Se dopo il 10% di avanzamento la proiezione supera il budget, il job si ferma e riparte al livello successivo (massimo 2 riavvii). Se anche L5
-supera il budget, la simulazione continua con avviso e l'utente può annullare. La risoluzione ridotta si mostra con interpolazione bilineare solo in visualizzazione.
-L'utente è sempre informato del livello usato (barra di stato e pannello risultati).
+Se dopo il 10% di avanzamento la proiezione supera il budget, il job si ferma e riparte al livello successivo (massimo 2 riavvii). La proiezione è
+`t_prima_delle_righe + t_righe × righe_totali/righe_fatte` e si controlla a ogni riga tra il 10% e il 50%: oltre la metà finire costa meno che
+ripartire. Il budget vale per ogni tentativo. Se anche L5 supera il budget, la simulazione continua con avviso e l'utente può annullare.
+La risoluzione ridotta si mostra con interpolazione bilineare (filtro della texture) solo in visualizzazione: i valori delle celle non cambiano.
+L'utente è sempre informato del livello usato: barra di avanzamento durante il calcolo ("qualità ridotta, livello N", riavvii), barra di stato
+a fine calcolo con i soli parametri cambiati ("risoluzione ridotta a 0.5 m, diffrazione limitata a 1") e il suggerimento per tornare alla
+qualità piena. Il pannello risultati arriva in it-10.
+
+**Determinismo.** A parità di livello il risultato è deterministico (indipendente dai thread). La *scelta* del livello dipende dalla
+velocità della macchina: con il budget attivo due computer diversi possono produrre livelli diversi. Il livello usato è sempre dichiarato.
+
+**Misure (it-09, Apple M4 10 core, release, 9 thread di calcolo).**
+
+| Piano | Celle | R=2 D=2 prima di it-09 | R=2 D=2 dopo | Livello scelto (60 s) |
+|---|---|---|---|---|
+| Riferimento 150 m² (`reference_150m2`, 2 router, 0.25 m) | 2 400 | 23 ms | 10–15 ms | L0 |
+| Ufficio 2000 m² (`office_2000m2`, 4 router, 359 segmenti, 146 spigoli) a 1 m | 2 000 | 28.7 s | 1.6 s | — |
+| Ufficio 2000 m² a 0.25 m | 32 000 | ≈ 460 s (stima) | 23.6 s | L0 (D=2); L1 se D=3 (9.5 s) |
+
+Ottimizzazioni (risultati identici bit a bit a prima, verificato con hash delle griglie):
+1. **Catene di diffrazione per router** (`diffraction::ChainSet`): primo tratto, tratti tra spigoli, perdite agli spigoli intermedi e
+   perdite nei muri non dipendono dal ricevitore e si calcolano una volta per router; per cella restano l'ultimo tratto (perdita nei muri
+   in cache per spigolo, condivisa tra i router) e l'ultimo coefficiente. D=2 sull'ufficio: 13.6 → 1.05 ms/cella.
+2. **Potatura del fascio per le riflessioni di ordine 2** (`reflections::in_beam`): un'immagine (i, j) si tiene solo se il segmento j
+   interseca la regione oltre il segmento i dentro l'angolo che i sottende dalla prima immagine (test conservativo). R=2: 0.53 → 0.18 ms/cella.
+3. **Potatura prima del coefficiente UTD e niente doppio calcolo dei muri**: una catena si scarta appena la perdita nei muri la rende troppo
+   debole, prima di calcolare `F`; la perdita nei muri dei raggi diffratti viene dalla ricerca (non si ricalcola); buffer riusati per riga.
+
+Con D=3 su piani molto partizionati la preparazione delle catene cresce molto (picco ≈ 235 MB sull'ufficio); il livello L1 riporta D a 1.
 
 ## Persistenza e formati
 

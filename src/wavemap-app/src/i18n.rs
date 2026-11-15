@@ -169,11 +169,24 @@ mod tests {
                 wavemap_sim::SimError::FloorNotFound,
                 wavemap_sim::SimError::GridTooLarge { cells: 0 },
                 wavemap_sim::SimError::WorkerLost,
+                wavemap_sim::SimError::OverBudget,
             ]
             .iter()
             .map(wavemap_sim::SimError::i18n_key),
         );
         keys.push("sim.err.invalid");
+        keys.extend([
+            "sim.running.level",
+            "sim.running.restarts",
+            "sim.quality.full",
+            "sim.quality.degraded",
+            "sim.quality.grid",
+            "sim.quality.reflections",
+            "sim.quality.diffraction",
+            "sim.quality.restarts",
+            "sim.quality.over_budget",
+            "sim.quality.hint",
+        ]);
         for k in keys {
             assert!(tb.it.contains_key(k), "missing it key {k}");
             assert!(tb.en.contains_key(k), "missing en key {k}");

@@ -153,10 +153,152 @@ pub fn townhouse_2floor() -> Project {
     prj
 }
 
+/// Adds a drywall partition from `a` to `b` with a 0.9 m wooden door in its middle.
+#[allow(clippy::expect_used)]
+fn partition_with_door(prj: &mut Project, f: FloorId, a: DVec2, b: DVec2, open: bool) {
+    let t = Material::Drywall.default_thickness_cm();
+    let wall = prj
+        .add_wall(f, a, b, Material::Drywall, t)
+        .expect("valid wall");
+    let offset = (a.distance(b) - 0.9) / 2.0;
+    prj.add_opening(
+        f,
+        wall,
+        OpeningKind::Door,
+        offset,
+        0.9,
+        Material::Wood,
+        4.0,
+        open,
+    )
+    .expect("valid door");
+}
+
+/// Reference plan of the time budget (spec F3.4): one floor of 150 m² (15 m x 10 m), five
+/// rooms behind drywall partitions with doors (two open), two windows, two routers.
+pub fn reference_150m2() -> Project {
+    let mut prj = Project::new("reference_150m2");
+    #[allow(clippy::expect_used)]
+    {
+        let f = prj
+            .add_floor("Ground floor", 0.0, Material::ReinforcedConcrete)
+            .expect("valid floor");
+        add_rect_walls(&mut prj, f, (0.0, 0.0), (15.0, 10.0), Material::Brick);
+        // Partitions: two full-height ones and two half ones meeting them in T joints.
+        partition_with_door(&mut prj, f, p(5.0, 0.0), p(5.0, 10.0), true);
+        partition_with_door(&mut prj, f, p(10.0, 0.0), p(10.0, 10.0), false);
+        partition_with_door(&mut prj, f, p(0.0, 5.0), p(5.0, 5.0), false);
+        partition_with_door(&mut prj, f, p(10.0, 5.0), p(15.0, 5.0), true);
+        let south = prj
+            .floor(f)
+            .and_then(|fl| fl.walls.first())
+            .map(|w| w.id)
+            .expect("south wall");
+        for offset in [6.5, 11.5] {
+            prj.add_opening(
+                f,
+                south,
+                OpeningKind::Window,
+                offset,
+                1.5,
+                Material::Glass,
+                1.0,
+                false,
+            )
+            .expect("valid window");
+        }
+        for (name, at) in [
+            ("Room 1", p(2.5, 2.5)),
+            ("Room 2", p(2.5, 7.5)),
+            ("Living room", p(7.5, 5.0)),
+            ("Room 3", p(12.5, 2.5)),
+            ("Room 4", p(12.5, 7.5)),
+        ] {
+            prj.add_room(f, name, at).expect("valid room");
+        }
+        for (name, at) in [("Router A", p(7.5, 5.0)), ("Router B", p(12.5, 7.5))] {
+            prj.add_router(f, name, at, 2.0, 0.0, RouterSpec::generic())
+                .expect("valid router");
+        }
+    }
+    prj
+}
+
+/// Stress plan (edge case E01): one 2000 m² office floor (50 m x 40 m) split into a grid of
+/// 5 m x 5 m rooms. Every partition piece has a door in its middle, open on alternate pieces,
+/// so the floor has hundreds of segments and diffracting wedges. Four routers.
+pub fn office_2000m2() -> Project {
+    let mut prj = Project::new("office_2000m2");
+    #[allow(clippy::expect_used)]
+    {
+        let f = prj
+            .add_floor("Office floor", 0.0, Material::ReinforcedConcrete)
+            .expect("valid floor");
+        add_rect_walls(
+            &mut prj,
+            f,
+            (0.0, 0.0),
+            (50.0, 40.0),
+            Material::ReinforcedConcrete,
+        );
+        for k in 1..10 {
+            for j in 0..8 {
+                let x = 5.0 * f64::from(k);
+                let (y0, y1) = (5.0 * f64::from(j), 5.0 * f64::from(j + 1));
+                partition_with_door(&mut prj, f, p(x, y0), p(x, y1), (j + k) % 2 == 0);
+            }
+        }
+        for j in 1..8 {
+            for k in 0..10 {
+                let y = 5.0 * f64::from(j);
+                let (x0, x1) = (5.0 * f64::from(k), 5.0 * f64::from(k + 1));
+                partition_with_door(&mut prj, f, p(x0, y), p(x1, y), (j + k) % 2 == 1);
+            }
+        }
+        for (i, at) in [p(12.5, 10.0), p(37.5, 10.0), p(12.5, 30.0), p(37.5, 30.0)]
+            .into_iter()
+            .enumerate()
+        {
+            prj.add_router(
+                f,
+                format!("Router {}", i + 1),
+                at + p(0.5, 0.5),
+                2.5,
+                0.0,
+                RouterSpec::generic(),
+            )
+            .expect("valid router");
+        }
+    }
+    prj
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::validation::validate_project;
+
+    #[test]
+    fn budget_plans_are_valid_and_have_the_declared_size() {
+        for (prj, area) in [(reference_150m2(), 150.0), (office_2000m2(), 2000.0)] {
+            assert!(
+                validate_project(&prj).is_empty(),
+                "{}: {:?}",
+                prj.name,
+                validate_project(&prj)
+            );
+            assert!(prj.check_integrity().is_ok());
+            let walls = &prj.floors[0].walls;
+            let (mut min, mut max) = (DVec2::splat(f64::MAX), DVec2::splat(f64::MIN));
+            for w in walls {
+                min = min.min(w.a).min(w.b);
+                max = max.max(w.a).max(w.b);
+            }
+            let size = max - min;
+            assert!((size.x * size.y - area).abs() < 1e-9, "{}", prj.name);
+        }
+        assert_eq!(reference_150m2().routers.len(), 2);
+    }
 
     #[test]
     fn reference_plans_are_valid() {

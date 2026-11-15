@@ -2,12 +2,13 @@
 //!
 //! `RayTracing2D`: direct path (it-06), specular reflections up to order 2 (it-07) and UTD
 //! diffraction up to order 3 (it-08), wall and slab losses, incoherent sum, best server,
-//! background jobs with progress and cancellation.
+//! background jobs with progress, cancellation and controlled degradation (it-09).
 #![forbid(unsafe_code)]
 #![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used))]
 
 pub mod antenna;
 pub mod combine;
+pub mod degrade;
 pub mod diffraction;
 pub mod interfloor;
 pub mod job;
@@ -18,6 +19,7 @@ pub mod reflections;
 pub mod scene;
 pub mod walls;
 
+pub use degrade::{QualityLevel, QualityReport, SimOutput};
 pub use job::{JobControl, JobHandle};
 pub use model_trait::{
     FloorResult, NO_ROUTER, PropagationModel, RouterSnapshot, SimError, SimRequest,

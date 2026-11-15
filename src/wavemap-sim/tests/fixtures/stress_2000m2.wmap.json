@@ -1,0 +1,3538 @@
+{
+  "schema_version": 1,
+  "app_version": "0.1.0",
+  "name": "office_2000m2",
+  "next_id": 294,
+  "floors": [
+    {
+      "id": 1,
+      "name": "Office floor",
+      "elevation_m": 0.0,
+      "slab_material": "reinforced_concrete",
+      "walls": [
+        {
+          "id": 2,
+          "a": [
+            0.0,
+            0.0
+          ],
+          "b": [
+            50.0,
+            0.0
+          ],
+          "material": "reinforced_concrete",
+          "thickness_cm": 20.0
+        },
+        {
+          "id": 3,
+          "a": [
+            50.0,
+            0.0
+          ],
+          "b": [
+            50.0,
+            40.0
+          ],
+          "material": "reinforced_concrete",
+          "thickness_cm": 20.0
+        },
+        {
+          "id": 4,
+          "a": [
+            50.0,
+            40.0
+          ],
+          "b": [
+            0.0,
+            40.0
+          ],
+          "material": "reinforced_concrete",
+          "thickness_cm": 20.0
+        },
+        {
+          "id": 5,
+          "a": [
+            0.0,
+            40.0
+          ],
+          "b": [
+            0.0,
+            0.0
+          ],
+          "material": "reinforced_concrete",
+          "thickness_cm": 20.0
+        },
+        {
+          "id": 6,
+          "a": [
+            5.0,
+            0.0
+          ],
+          "b": [
+            5.0,
+            5.0
+          ],
+          "material": "drywall",
+          "thickness_cm": 10.0
+        },
+        {
+          "id": 8,
+          "a": [
+            5.0,
+            5.0
+          ],
+          "b": [
+            5.0,
+            10.0
+          ],
+          "material": "drywall",
+          "thickness_cm": 10.0
+        },
+        {
+          "id": 10,
+          "a": [
+            5.0,
+            10.0
+          ],
+          "b": [
+            5.0,
+            15.0
+          ],
+          "material": "drywall",
+          "thickness_cm": 10.0
+        },
+        {
+          "id": 12,
+          "a": [
+            5.0,
+            15.0
+          ],
+          "b": [
+            5.0,
+            20.0
+          ],
+          "material": "drywall",
+          "thickness_cm": 10.0
+        },
+        {
+          "id": 14,
+          "a": [
+            5.0,
+            20.0
+          ],
+          "b": [
+            5.0,
+            25.0
+          ],
+          "material": "drywall",
+          "thickness_cm": 10.0
+        },
+        {
+          "id": 16,
+          "a": [
+            5.0,
+            25.0
+          ],
+          "b": [
+            5.0,
+            30.0
+          ],
+          "material": "drywall",
+          "thickness_cm": 10.0
+        },
+        {
+          "id": 18,
+          "a": [
+            5.0,
+            30.0
+          ],
+          "b": [
+            5.0,
+            35.0
+          ],
+          "material": "drywall",
+          "thickness_cm": 10.0
+        },
+        {
+          "id": 20,
+          "a": [
+            5.0,
+            35.0
+          ],
+          "b": [
+            5.0,
+            40.0
+          ],
+          "material": "drywall",
+          "thickness_cm": 10.0
+        },
+        {
+          "id": 22,
+          "a": [
+            10.0,
+            0.0
+          ],
+          "b": [
+            10.0,
+            5.0
+          ],
+          "material": "drywall",
+          "thickness_cm": 10.0
+        },
+        {
+          "id": 24,
+          "a": [
+            10.0,
+            5.0
+          ],
+          "b": [
+            10.0,
+            10.0
+          ],
+          "material": "drywall",
+          "thickness_cm": 10.0
+        },
+        {
+          "id": 26,
+          "a": [
+            10.0,
+            10.0
+          ],
+          "b": [
+            10.0,
+            15.0
+          ],
+          "material": "drywall",
+          "thickness_cm": 10.0
+        },
+        {
+          "id": 28,
+          "a": [
+            10.0,
+            15.0
+          ],
+          "b": [
+            10.0,
+            20.0
+          ],
+          "material": "drywall",
+          "thickness_cm": 10.0
+        },
+        {
+          "id": 30,
+          "a": [
+            10.0,
+            20.0
+          ],
+          "b": [
+            10.0,
+            25.0
+          ],
+          "material": "drywall",
+          "thickness_cm": 10.0
+        },
+        {
+          "id": 32,
+          "a": [
+            10.0,
+            25.0
+          ],
+          "b": [
+            10.0,
+            30.0
+          ],
+          "material": "drywall",
+          "thickness_cm": 10.0
+        },
+        {
+          "id": 34,
+          "a": [
+            10.0,
+            30.0
+          ],
+          "b": [
+            10.0,
+            35.0
+          ],
+          "material": "drywall",
+          "thickness_cm": 10.0
+        },
+        {
+          "id": 36,
+          "a": [
+            10.0,
+            35.0
+          ],
+          "b": [
+            10.0,
+            40.0
+          ],
+          "material": "drywall",
+          "thickness_cm": 10.0
+        },
+        {
+          "id": 38,
+          "a": [
+            15.0,
+            0.0
+          ],
+          "b": [
+            15.0,
+            5.0
+          ],
+          "material": "drywall",
+          "thickness_cm": 10.0
+        },
+        {
+          "id": 40,
+          "a": [
+            15.0,
+            5.0
+          ],
+          "b": [
+            15.0,
+            10.0
+          ],
+          "material": "drywall",
+          "thickness_cm": 10.0
+        },
+        {
+          "id": 42,
+          "a": [
+            15.0,
+            10.0
+          ],
+          "b": [
+            15.0,
+            15.0
+          ],
+          "material": "drywall",
+          "thickness_cm": 10.0
+        },
+        {
+          "id": 44,
+          "a": [
+            15.0,
+            15.0
+          ],
+          "b": [
+            15.0,
+            20.0
+          ],
+          "material": "drywall",
+          "thickness_cm": 10.0
+        },
+        {
+          "id": 46,
+          "a": [
+            15.0,
+            20.0
+          ],
+          "b": [
+            15.0,
+            25.0
+          ],
+          "material": "drywall",
+          "thickness_cm": 10.0
+        },
+        {
+          "id": 48,
+          "a": [
+            15.0,
+            25.0
+          ],
+          "b": [
+            15.0,
+            30.0
+          ],
+          "material": "drywall",
+          "thickness_cm": 10.0
+        },
+        {
+          "id": 50,
+          "a": [
+            15.0,
+            30.0
+          ],
+          "b": [
+            15.0,
+            35.0
+          ],
+          "material": "drywall",
+          "thickness_cm": 10.0
+        },
+        {
+          "id": 52,
+          "a": [
+            15.0,
+            35.0
+          ],
+          "b": [
+            15.0,
+            40.0
+          ],
+          "material": "drywall",
+          "thickness_cm": 10.0
+        },
+        {
+          "id": 54,
+          "a": [
+            20.0,
+            0.0
+          ],
+          "b": [
+            20.0,
+            5.0
+          ],
+          "material": "drywall",
+          "thickness_cm": 10.0
+        },
+        {
+          "id": 56,
+          "a": [
+            20.0,
+            5.0
+          ],
+          "b": [
+            20.0,
+            10.0
+          ],
+          "material": "drywall",
+          "thickness_cm": 10.0
+        },
+        {
+          "id": 58,
+          "a": [
+            20.0,
+            10.0
+          ],
+          "b": [
+            20.0,
+            15.0
+          ],
+          "material": "drywall",
+          "thickness_cm": 10.0
+        },
+        {
+          "id": 60,
+          "a": [
+            20.0,
+            15.0
+          ],
+          "b": [
+            20.0,
+            20.0
+          ],
+          "material": "drywall",
+          "thickness_cm": 10.0
+        },
+        {
+          "id": 62,
+          "a": [
+            20.0,
+            20.0
+          ],
+          "b": [
+            20.0,
+            25.0
+          ],
+          "material": "drywall",
+          "thickness_cm": 10.0
+        },
+        {
+          "id": 64,
+          "a": [
+            20.0,
+            25.0
+          ],
+          "b": [
+            20.0,
+            30.0
+          ],
+          "material": "drywall",
+          "thickness_cm": 10.0
+        },
+        {
+          "id": 66,
+          "a": [
+            20.0,
+            30.0
+          ],
+          "b": [
+            20.0,
+            35.0
+          ],
+          "material": "drywall",
+          "thickness_cm": 10.0
+        },
+        {
+          "id": 68,
+          "a": [
+            20.0,
+            35.0
+          ],
+          "b": [
+            20.0,
+            40.0
+          ],
+          "material": "drywall",
+          "thickness_cm": 10.0
+        },
+        {
+          "id": 70,
+          "a": [
+            25.0,
+            0.0
+          ],
+          "b": [
+            25.0,
+            5.0
+          ],
+          "material": "drywall",
+          "thickness_cm": 10.0
+        },
+        {
+          "id": 72,
+          "a": [
+            25.0,
+            5.0
+          ],
+          "b": [
+            25.0,
+            10.0
+          ],
+          "material": "drywall",
+          "thickness_cm": 10.0
+        },
+        {
+          "id": 74,
+          "a": [
+            25.0,
+            10.0
+          ],
+          "b": [
+            25.0,
+            15.0
+          ],
+          "material": "drywall",
+          "thickness_cm": 10.0
+        },
+        {
+          "id": 76,
+          "a": [
+            25.0,
+            15.0
+          ],
+          "b": [
+            25.0,
+            20.0
+          ],
+          "material": "drywall",
+          "thickness_cm": 10.0
+        },
+        {
+          "id": 78,
+          "a": [
+            25.0,
+            20.0
+          ],
+          "b": [
+            25.0,
+            25.0
+          ],
+          "material": "drywall",
+          "thickness_cm": 10.0
+        },
+        {
+          "id": 80,
+          "a": [
+            25.0,
+            25.0
+          ],
+          "b": [
+            25.0,
+            30.0
+          ],
+          "material": "drywall",
+          "thickness_cm": 10.0
+        },
+        {
+          "id": 82,
+          "a": [
+            25.0,
+            30.0
+          ],
+          "b": [
+            25.0,
+            35.0
+          ],
+          "material": "drywall",
+          "thickness_cm": 10.0
+        },
+        {
+          "id": 84,
+          "a": [
+            25.0,
+            35.0
+          ],
+          "b": [
+            25.0,
+            40.0
+          ],
+          "material": "drywall",
+          "thickness_cm": 10.0
+        },
+        {
+          "id": 86,
+          "a": [
+            30.0,
+            0.0
+          ],
+          "b": [
+            30.0,
+            5.0
+          ],
+          "material": "drywall",
+          "thickness_cm": 10.0
+        },
+        {
+          "id": 88,
+          "a": [
+            30.0,
+            5.0
+          ],
+          "b": [
+            30.0,
+            10.0
+          ],
+          "material": "drywall",
+          "thickness_cm": 10.0
+        },
+        {
+          "id": 90,
+          "a": [
+            30.0,
+            10.0
+          ],
+          "b": [
+            30.0,
+            15.0
+          ],
+          "material": "drywall",
+          "thickness_cm": 10.0
+        },
+        {
+          "id": 92,
+          "a": [
+            30.0,
+            15.0
+          ],
+          "b": [
+            30.0,
+            20.0
+          ],
+          "material": "drywall",
+          "thickness_cm": 10.0
+        },
+        {
+          "id": 94,
+          "a": [
+            30.0,
+            20.0
+          ],
+          "b": [
+            30.0,
+            25.0
+          ],
+          "material": "drywall",
+          "thickness_cm": 10.0
+        },
+        {
+          "id": 96,
+          "a": [
+            30.0,
+            25.0
+          ],
+          "b": [
+            30.0,
+            30.0
+          ],
+          "material": "drywall",
+          "thickness_cm": 10.0
+        },
+        {
+          "id": 98,
+          "a": [
+            30.0,
+            30.0
+          ],
+          "b": [
+            30.0,
+            35.0
+          ],
+          "material": "drywall",
+          "thickness_cm": 10.0
+        },
+        {
+          "id": 100,
+          "a": [
+            30.0,
+            35.0
+          ],
+          "b": [
+            30.0,
+            40.0
+          ],
+          "material": "drywall",
+          "thickness_cm": 10.0
+        },
+        {
+          "id": 102,
+          "a": [
+            35.0,
+            0.0
+          ],
+          "b": [
+            35.0,
+            5.0
+          ],
+          "material": "drywall",
+          "thickness_cm": 10.0
+        },
+        {
+          "id": 104,
+          "a": [
+            35.0,
+            5.0
+          ],
+          "b": [
+            35.0,
+            10.0
+          ],
+          "material": "drywall",
+          "thickness_cm": 10.0
+        },
+        {
+          "id": 106,
+          "a": [
+            35.0,
+            10.0
+          ],
+          "b": [
+            35.0,
+            15.0
+          ],
+          "material": "drywall",
+          "thickness_cm": 10.0
+        },
+        {
+          "id": 108,
+          "a": [
+            35.0,
+            15.0
+          ],
+          "b": [
+            35.0,
+            20.0
+          ],
+          "material": "drywall",
+          "thickness_cm": 10.0
+        },
+        {
+          "id": 110,
+          "a": [
+            35.0,
+            20.0
+          ],
+          "b": [
+            35.0,
+            25.0
+          ],
+          "material": "drywall",
+          "thickness_cm": 10.0
+        },
+        {
+          "id": 112,
+          "a": [
+            35.0,
+            25.0
+          ],
+          "b": [
+            35.0,
+            30.0
+          ],
+          "material": "drywall",
+          "thickness_cm": 10.0
+        },
+        {
+          "id": 114,
+          "a": [
+            35.0,
+            30.0
+          ],
+          "b": [
+            35.0,
+            35.0
+          ],
+          "material": "drywall",
+          "thickness_cm": 10.0
+        },
+        {
+          "id": 116,
+          "a": [
+            35.0,
+            35.0
+          ],
+          "b": [
+            35.0,
+            40.0
+          ],
+          "material": "drywall",
+          "thickness_cm": 10.0
+        },
+        {
+          "id": 118,
+          "a": [
+            40.0,
+            0.0
+          ],
+          "b": [
+            40.0,
+            5.0
+          ],
+          "material": "drywall",
+          "thickness_cm": 10.0
+        },
+        {
+          "id": 120,
+          "a": [
+            40.0,
+            5.0
+          ],
+          "b": [
+            40.0,
+            10.0
+          ],
+          "material": "drywall",
+          "thickness_cm": 10.0
+        },
+        {
+          "id": 122,
+          "a": [
+            40.0,
+            10.0
+          ],
+          "b": [
+            40.0,
+            15.0
+          ],
+          "material": "drywall",
+          "thickness_cm": 10.0
+        },
+        {
+          "id": 124,
+          "a": [
+            40.0,
+            15.0
+          ],
+          "b": [
+            40.0,
+            20.0
+          ],
+          "material": "drywall",
+          "thickness_cm": 10.0
+        },
+        {
+          "id": 126,
+          "a": [
+            40.0,
+            20.0
+          ],
+          "b": [
+            40.0,
+            25.0
+          ],
+          "material": "drywall",
+          "thickness_cm": 10.0
+        },
+        {
+          "id": 128,
+          "a": [
+            40.0,
+            25.0
+          ],
+          "b": [
+            40.0,
+            30.0
+          ],
+          "material": "drywall",
+          "thickness_cm": 10.0
+        },
+        {
+          "id": 130,
+          "a": [
+            40.0,
+            30.0
+          ],
+          "b": [
+            40.0,
+            35.0
+          ],
+          "material": "drywall",
+          "thickness_cm": 10.0
+        },
+        {
+          "id": 132,
+          "a": [
+            40.0,
+            35.0
+          ],
+          "b": [
+            40.0,
+            40.0
+          ],
+          "material": "drywall",
+          "thickness_cm": 10.0
+        },
+        {
+          "id": 134,
+          "a": [
+            45.0,
+            0.0
+          ],
+          "b": [
+            45.0,
+            5.0
+          ],
+          "material": "drywall",
+          "thickness_cm": 10.0
+        },
+        {
+          "id": 136,
+          "a": [
+            45.0,
+            5.0
+          ],
+          "b": [
+            45.0,
+            10.0
+          ],
+          "material": "drywall",
+          "thickness_cm": 10.0
+        },
+        {
+          "id": 138,
+          "a": [
+            45.0,
+            10.0
+          ],
+          "b": [
+            45.0,
+            15.0
+          ],
+          "material": "drywall",
+          "thickness_cm": 10.0
+        },
+        {
+          "id": 140,
+          "a": [
+            45.0,
+            15.0
+          ],
+          "b": [
+            45.0,
+            20.0
+          ],
+          "material": "drywall",
+          "thickness_cm": 10.0
+        },
+        {
+          "id": 142,
+          "a": [
+            45.0,
+            20.0
+          ],
+          "b": [
+            45.0,
+            25.0
+          ],
+          "material": "drywall",
+          "thickness_cm": 10.0
+        },
+        {
+          "id": 144,
+          "a": [
+            45.0,
+            25.0
+          ],
+          "b": [
+            45.0,
+            30.0
+          ],
+          "material": "drywall",
+          "thickness_cm": 10.0
+        },
+        {
+          "id": 146,
+          "a": [
+            45.0,
+            30.0
+          ],
+          "b": [
+            45.0,
+            35.0
+          ],
+          "material": "drywall",
+          "thickness_cm": 10.0
+        },
+        {
+          "id": 148,
+          "a": [
+            45.0,
+            35.0
+          ],
+          "b": [
+            45.0,
+            40.0
+          ],
+          "material": "drywall",
+          "thickness_cm": 10.0
+        },
+        {
+          "id": 150,
+          "a": [
+            0.0,
+            5.0
+          ],
+          "b": [
+            5.0,
+            5.0
+          ],
+          "material": "drywall",
+          "thickness_cm": 10.0
+        },
+        {
+          "id": 152,
+          "a": [
+            5.0,
+            5.0
+          ],
+          "b": [
+            10.0,
+            5.0
+          ],
+          "material": "drywall",
+          "thickness_cm": 10.0
+        },
+        {
+          "id": 154,
+          "a": [
+            10.0,
+            5.0
+          ],
+          "b": [
+            15.0,
+            5.0
+          ],
+          "material": "drywall",
+          "thickness_cm": 10.0
+        },
+        {
+          "id": 156,
+          "a": [
+            15.0,
+            5.0
+          ],
+          "b": [
+            20.0,
+            5.0
+          ],
+          "material": "drywall",
+          "thickness_cm": 10.0
+        },
+        {
+          "id": 158,
+          "a": [
+            20.0,
+            5.0
+          ],
+          "b": [
+            25.0,
+            5.0
+          ],
+          "material": "drywall",
+          "thickness_cm": 10.0
+        },
+        {
+          "id": 160,
+          "a": [
+            25.0,
+            5.0
+          ],
+          "b": [
+            30.0,
+            5.0
+          ],
+          "material": "drywall",
+          "thickness_cm": 10.0
+        },
+        {
+          "id": 162,
+          "a": [
+            30.0,
+            5.0
+          ],
+          "b": [
+            35.0,
+            5.0
+          ],
+          "material": "drywall",
+          "thickness_cm": 10.0
+        },
+        {
+          "id": 164,
+          "a": [
+            35.0,
+            5.0
+          ],
+          "b": [
+            40.0,
+            5.0
+          ],
+          "material": "drywall",
+          "thickness_cm": 10.0
+        },
+        {
+          "id": 166,
+          "a": [
+            40.0,
+            5.0
+          ],
+          "b": [
+            45.0,
+            5.0
+          ],
+          "material": "drywall",
+          "thickness_cm": 10.0
+        },
+        {
+          "id": 168,
+          "a": [
+            45.0,
+            5.0
+          ],
+          "b": [
+            50.0,
+            5.0
+          ],
+          "material": "drywall",
+          "thickness_cm": 10.0
+        },
+        {
+          "id": 170,
+          "a": [
+            0.0,
+            10.0
+          ],
+          "b": [
+            5.0,
+            10.0
+          ],
+          "material": "drywall",
+          "thickness_cm": 10.0
+        },
+        {
+          "id": 172,
+          "a": [
+            5.0,
+            10.0
+          ],
+          "b": [
+            10.0,
+            10.0
+          ],
+          "material": "drywall",
+          "thickness_cm": 10.0
+        },
+        {
+          "id": 174,
+          "a": [
+            10.0,
+            10.0
+          ],
+          "b": [
+            15.0,
+            10.0
+          ],
+          "material": "drywall",
+          "thickness_cm": 10.0
+        },
+        {
+          "id": 176,
+          "a": [
+            15.0,
+            10.0
+          ],
+          "b": [
+            20.0,
+            10.0
+          ],
+          "material": "drywall",
+          "thickness_cm": 10.0
+        },
+        {
+          "id": 178,
+          "a": [
+            20.0,
+            10.0
+          ],
+          "b": [
+            25.0,
+            10.0
+          ],
+          "material": "drywall",
+          "thickness_cm": 10.0
+        },
+        {
+          "id": 180,
+          "a": [
+            25.0,
+            10.0
+          ],
+          "b": [
+            30.0,
+            10.0
+          ],
+          "material": "drywall",
+          "thickness_cm": 10.0
+        },
+        {
+          "id": 182,
+          "a": [
+            30.0,
+            10.0
+          ],
+          "b": [
+            35.0,
+            10.0
+          ],
+          "material": "drywall",
+          "thickness_cm": 10.0
+        },
+        {
+          "id": 184,
+          "a": [
+            35.0,
+            10.0
+          ],
+          "b": [
+            40.0,
+            10.0
+          ],
+          "material": "drywall",
+          "thickness_cm": 10.0
+        },
+        {
+          "id": 186,
+          "a": [
+            40.0,
+            10.0
+          ],
+          "b": [
+            45.0,
+            10.0
+          ],
+          "material": "drywall",
+          "thickness_cm": 10.0
+        },
+        {
+          "id": 188,
+          "a": [
+            45.0,
+            10.0
+          ],
+          "b": [
+            50.0,
+            10.0
+          ],
+          "material": "drywall",
+          "thickness_cm": 10.0
+        },
+        {
+          "id": 190,
+          "a": [
+            0.0,
+            15.0
+          ],
+          "b": [
+            5.0,
+            15.0
+          ],
+          "material": "drywall",
+          "thickness_cm": 10.0
+        },
+        {
+          "id": 192,
+          "a": [
+            5.0,
+            15.0
+          ],
+          "b": [
+            10.0,
+            15.0
+          ],
+          "material": "drywall",
+          "thickness_cm": 10.0
+        },
+        {
+          "id": 194,
+          "a": [
+            10.0,
+            15.0
+          ],
+          "b": [
+            15.0,
+            15.0
+          ],
+          "material": "drywall",
+          "thickness_cm": 10.0
+        },
+        {
+          "id": 196,
+          "a": [
+            15.0,
+            15.0
+          ],
+          "b": [
+            20.0,
+            15.0
+          ],
+          "material": "drywall",
+          "thickness_cm": 10.0
+        },
+        {
+          "id": 198,
+          "a": [
+            20.0,
+            15.0
+          ],
+          "b": [
+            25.0,
+            15.0
+          ],
+          "material": "drywall",
+          "thickness_cm": 10.0
+        },
+        {
+          "id": 200,
+          "a": [
+            25.0,
+            15.0
+          ],
+          "b": [
+            30.0,
+            15.0
+          ],
+          "material": "drywall",
+          "thickness_cm": 10.0
+        },
+        {
+          "id": 202,
+          "a": [
+            30.0,
+            15.0
+          ],
+          "b": [
+            35.0,
+            15.0
+          ],
+          "material": "drywall",
+          "thickness_cm": 10.0
+        },
+        {
+          "id": 204,
+          "a": [
+            35.0,
+            15.0
+          ],
+          "b": [
+            40.0,
+            15.0
+          ],
+          "material": "drywall",
+          "thickness_cm": 10.0
+        },
+        {
+          "id": 206,
+          "a": [
+            40.0,
+            15.0
+          ],
+          "b": [
+            45.0,
+            15.0
+          ],
+          "material": "drywall",
+          "thickness_cm": 10.0
+        },
+        {
+          "id": 208,
+          "a": [
+            45.0,
+            15.0
+          ],
+          "b": [
+            50.0,
+            15.0
+          ],
+          "material": "drywall",
+          "thickness_cm": 10.0
+        },
+        {
+          "id": 210,
+          "a": [
+            0.0,
+            20.0
+          ],
+          "b": [
+            5.0,
+            20.0
+          ],
+          "material": "drywall",
+          "thickness_cm": 10.0
+        },
+        {
+          "id": 212,
+          "a": [
+            5.0,
+            20.0
+          ],
+          "b": [
+            10.0,
+            20.0
+          ],
+          "material": "drywall",
+          "thickness_cm": 10.0
+        },
+        {
+          "id": 214,
+          "a": [
+            10.0,
+            20.0
+          ],
+          "b": [
+            15.0,
+            20.0
+          ],
+          "material": "drywall",
+          "thickness_cm": 10.0
+        },
+        {
+          "id": 216,
+          "a": [
+            15.0,
+            20.0
+          ],
+          "b": [
+            20.0,
+            20.0
+          ],
+          "material": "drywall",
+          "thickness_cm": 10.0
+        },
+        {
+          "id": 218,
+          "a": [
+            20.0,
+            20.0
+          ],
+          "b": [
+            25.0,
+            20.0
+          ],
+          "material": "drywall",
+          "thickness_cm": 10.0
+        },
+        {
+          "id": 220,
+          "a": [
+            25.0,
+            20.0
+          ],
+          "b": [
+            30.0,
+            20.0
+          ],
+          "material": "drywall",
+          "thickness_cm": 10.0
+        },
+        {
+          "id": 222,
+          "a": [
+            30.0,
+            20.0
+          ],
+          "b": [
+            35.0,
+            20.0
+          ],
+          "material": "drywall",
+          "thickness_cm": 10.0
+        },
+        {
+          "id": 224,
+          "a": [
+            35.0,
+            20.0
+          ],
+          "b": [
+            40.0,
+            20.0
+          ],
+          "material": "drywall",
+          "thickness_cm": 10.0
+        },
+        {
+          "id": 226,
+          "a": [
+            40.0,
+            20.0
+          ],
+          "b": [
+            45.0,
+            20.0
+          ],
+          "material": "drywall",
+          "thickness_cm": 10.0
+        },
+        {
+          "id": 228,
+          "a": [
+            45.0,
+            20.0
+          ],
+          "b": [
+            50.0,
+            20.0
+          ],
+          "material": "drywall",
+          "thickness_cm": 10.0
+        },
+        {
+          "id": 230,
+          "a": [
+            0.0,
+            25.0
+          ],
+          "b": [
+            5.0,
+            25.0
+          ],
+          "material": "drywall",
+          "thickness_cm": 10.0
+        },
+        {
+          "id": 232,
+          "a": [
+            5.0,
+            25.0
+          ],
+          "b": [
+            10.0,
+            25.0
+          ],
+          "material": "drywall",
+          "thickness_cm": 10.0
+        },
+        {
+          "id": 234,
+          "a": [
+            10.0,
+            25.0
+          ],
+          "b": [
+            15.0,
+            25.0
+          ],
+          "material": "drywall",
+          "thickness_cm": 10.0
+        },
+        {
+          "id": 236,
+          "a": [
+            15.0,
+            25.0
+          ],
+          "b": [
+            20.0,
+            25.0
+          ],
+          "material": "drywall",
+          "thickness_cm": 10.0
+        },
+        {
+          "id": 238,
+          "a": [
+            20.0,
+            25.0
+          ],
+          "b": [
+            25.0,
+            25.0
+          ],
+          "material": "drywall",
+          "thickness_cm": 10.0
+        },
+        {
+          "id": 240,
+          "a": [
+            25.0,
+            25.0
+          ],
+          "b": [
+            30.0,
+            25.0
+          ],
+          "material": "drywall",
+          "thickness_cm": 10.0
+        },
+        {
+          "id": 242,
+          "a": [
+            30.0,
+            25.0
+          ],
+          "b": [
+            35.0,
+            25.0
+          ],
+          "material": "drywall",
+          "thickness_cm": 10.0
+        },
+        {
+          "id": 244,
+          "a": [
+            35.0,
+            25.0
+          ],
+          "b": [
+            40.0,
+            25.0
+          ],
+          "material": "drywall",
+          "thickness_cm": 10.0
+        },
+        {
+          "id": 246,
+          "a": [
+            40.0,
+            25.0
+          ],
+          "b": [
+            45.0,
+            25.0
+          ],
+          "material": "drywall",
+          "thickness_cm": 10.0
+        },
+        {
+          "id": 248,
+          "a": [
+            45.0,
+            25.0
+          ],
+          "b": [
+            50.0,
+            25.0
+          ],
+          "material": "drywall",
+          "thickness_cm": 10.0
+        },
+        {
+          "id": 250,
+          "a": [
+            0.0,
+            30.0
+          ],
+          "b": [
+            5.0,
+            30.0
+          ],
+          "material": "drywall",
+          "thickness_cm": 10.0
+        },
+        {
+          "id": 252,
+          "a": [
+            5.0,
+            30.0
+          ],
+          "b": [
+            10.0,
+            30.0
+          ],
+          "material": "drywall",
+          "thickness_cm": 10.0
+        },
+        {
+          "id": 254,
+          "a": [
+            10.0,
+            30.0
+          ],
+          "b": [
+            15.0,
+            30.0
+          ],
+          "material": "drywall",
+          "thickness_cm": 10.0
+        },
+        {
+          "id": 256,
+          "a": [
+            15.0,
+            30.0
+          ],
+          "b": [
+            20.0,
+            30.0
+          ],
+          "material": "drywall",
+          "thickness_cm": 10.0
+        },
+        {
+          "id": 258,
+          "a": [
+            20.0,
+            30.0
+          ],
+          "b": [
+            25.0,
+            30.0
+          ],
+          "material": "drywall",
+          "thickness_cm": 10.0
+        },
+        {
+          "id": 260,
+          "a": [
+            25.0,
+            30.0
+          ],
+          "b": [
+            30.0,
+            30.0
+          ],
+          "material": "drywall",
+          "thickness_cm": 10.0
+        },
+        {
+          "id": 262,
+          "a": [
+            30.0,
+            30.0
+          ],
+          "b": [
+            35.0,
+            30.0
+          ],
+          "material": "drywall",
+          "thickness_cm": 10.0
+        },
+        {
+          "id": 264,
+          "a": [
+            35.0,
+            30.0
+          ],
+          "b": [
+            40.0,
+            30.0
+          ],
+          "material": "drywall",
+          "thickness_cm": 10.0
+        },
+        {
+          "id": 266,
+          "a": [
+            40.0,
+            30.0
+          ],
+          "b": [
+            45.0,
+            30.0
+          ],
+          "material": "drywall",
+          "thickness_cm": 10.0
+        },
+        {
+          "id": 268,
+          "a": [
+            45.0,
+            30.0
+          ],
+          "b": [
+            50.0,
+            30.0
+          ],
+          "material": "drywall",
+          "thickness_cm": 10.0
+        },
+        {
+          "id": 270,
+          "a": [
+            0.0,
+            35.0
+          ],
+          "b": [
+            5.0,
+            35.0
+          ],
+          "material": "drywall",
+          "thickness_cm": 10.0
+        },
+        {
+          "id": 272,
+          "a": [
+            5.0,
+            35.0
+          ],
+          "b": [
+            10.0,
+            35.0
+          ],
+          "material": "drywall",
+          "thickness_cm": 10.0
+        },
+        {
+          "id": 274,
+          "a": [
+            10.0,
+            35.0
+          ],
+          "b": [
+            15.0,
+            35.0
+          ],
+          "material": "drywall",
+          "thickness_cm": 10.0
+        },
+        {
+          "id": 276,
+          "a": [
+            15.0,
+            35.0
+          ],
+          "b": [
+            20.0,
+            35.0
+          ],
+          "material": "drywall",
+          "thickness_cm": 10.0
+        },
+        {
+          "id": 278,
+          "a": [
+            20.0,
+            35.0
+          ],
+          "b": [
+            25.0,
+            35.0
+          ],
+          "material": "drywall",
+          "thickness_cm": 10.0
+        },
+        {
+          "id": 280,
+          "a": [
+            25.0,
+            35.0
+          ],
+          "b": [
+            30.0,
+            35.0
+          ],
+          "material": "drywall",
+          "thickness_cm": 10.0
+        },
+        {
+          "id": 282,
+          "a": [
+            30.0,
+            35.0
+          ],
+          "b": [
+            35.0,
+            35.0
+          ],
+          "material": "drywall",
+          "thickness_cm": 10.0
+        },
+        {
+          "id": 284,
+          "a": [
+            35.0,
+            35.0
+          ],
+          "b": [
+            40.0,
+            35.0
+          ],
+          "material": "drywall",
+          "thickness_cm": 10.0
+        },
+        {
+          "id": 286,
+          "a": [
+            40.0,
+            35.0
+          ],
+          "b": [
+            45.0,
+            35.0
+          ],
+          "material": "drywall",
+          "thickness_cm": 10.0
+        },
+        {
+          "id": 288,
+          "a": [
+            45.0,
+            35.0
+          ],
+          "b": [
+            50.0,
+            35.0
+          ],
+          "material": "drywall",
+          "thickness_cm": 10.0
+        }
+      ],
+      "openings": [
+        {
+          "id": 7,
+          "wall": 6,
+          "kind": "door",
+          "offset_m": 2.05,
+          "width_m": 0.9,
+          "material": "wood",
+          "thickness_cm": 4.0,
+          "open": false
+        },
+        {
+          "id": 9,
+          "wall": 8,
+          "kind": "door",
+          "offset_m": 2.05,
+          "width_m": 0.9,
+          "material": "wood",
+          "thickness_cm": 4.0,
+          "open": true
+        },
+        {
+          "id": 11,
+          "wall": 10,
+          "kind": "door",
+          "offset_m": 2.05,
+          "width_m": 0.9,
+          "material": "wood",
+          "thickness_cm": 4.0,
+          "open": false
+        },
+        {
+          "id": 13,
+          "wall": 12,
+          "kind": "door",
+          "offset_m": 2.05,
+          "width_m": 0.9,
+          "material": "wood",
+          "thickness_cm": 4.0,
+          "open": true
+        },
+        {
+          "id": 15,
+          "wall": 14,
+          "kind": "door",
+          "offset_m": 2.05,
+          "width_m": 0.9,
+          "material": "wood",
+          "thickness_cm": 4.0,
+          "open": false
+        },
+        {
+          "id": 17,
+          "wall": 16,
+          "kind": "door",
+          "offset_m": 2.05,
+          "width_m": 0.9,
+          "material": "wood",
+          "thickness_cm": 4.0,
+          "open": true
+        },
+        {
+          "id": 19,
+          "wall": 18,
+          "kind": "door",
+          "offset_m": 2.05,
+          "width_m": 0.9,
+          "material": "wood",
+          "thickness_cm": 4.0,
+          "open": false
+        },
+        {
+          "id": 21,
+          "wall": 20,
+          "kind": "door",
+          "offset_m": 2.05,
+          "width_m": 0.9,
+          "material": "wood",
+          "thickness_cm": 4.0,
+          "open": true
+        },
+        {
+          "id": 23,
+          "wall": 22,
+          "kind": "door",
+          "offset_m": 2.05,
+          "width_m": 0.9,
+          "material": "wood",
+          "thickness_cm": 4.0,
+          "open": true
+        },
+        {
+          "id": 25,
+          "wall": 24,
+          "kind": "door",
+          "offset_m": 2.05,
+          "width_m": 0.9,
+          "material": "wood",
+          "thickness_cm": 4.0,
+          "open": false
+        },
+        {
+          "id": 27,
+          "wall": 26,
+          "kind": "door",
+          "offset_m": 2.05,
+          "width_m": 0.9,
+          "material": "wood",
+          "thickness_cm": 4.0,
+          "open": true
+        },
+        {
+          "id": 29,
+          "wall": 28,
+          "kind": "door",
+          "offset_m": 2.05,
+          "width_m": 0.9,
+          "material": "wood",
+          "thickness_cm": 4.0,
+          "open": false
+        },
+        {
+          "id": 31,
+          "wall": 30,
+          "kind": "door",
+          "offset_m": 2.05,
+          "width_m": 0.9,
+          "material": "wood",
+          "thickness_cm": 4.0,
+          "open": true
+        },
+        {
+          "id": 33,
+          "wall": 32,
+          "kind": "door",
+          "offset_m": 2.05,
+          "width_m": 0.9,
+          "material": "wood",
+          "thickness_cm": 4.0,
+          "open": false
+        },
+        {
+          "id": 35,
+          "wall": 34,
+          "kind": "door",
+          "offset_m": 2.05,
+          "width_m": 0.9,
+          "material": "wood",
+          "thickness_cm": 4.0,
+          "open": true
+        },
+        {
+          "id": 37,
+          "wall": 36,
+          "kind": "door",
+          "offset_m": 2.05,
+          "width_m": 0.9,
+          "material": "wood",
+          "thickness_cm": 4.0,
+          "open": false
+        },
+        {
+          "id": 39,
+          "wall": 38,
+          "kind": "door",
+          "offset_m": 2.05,
+          "width_m": 0.9,
+          "material": "wood",
+          "thickness_cm": 4.0,
+          "open": false
+        },
+        {
+          "id": 41,
+          "wall": 40,
+          "kind": "door",
+          "offset_m": 2.05,
+          "width_m": 0.9,
+          "material": "wood",
+          "thickness_cm": 4.0,
+          "open": true
+        },
+        {
+          "id": 43,
+          "wall": 42,
+          "kind": "door",
+          "offset_m": 2.05,
+          "width_m": 0.9,
+          "material": "wood",
+          "thickness_cm": 4.0,
+          "open": false
+        },
+        {
+          "id": 45,
+          "wall": 44,
+          "kind": "door",
+          "offset_m": 2.05,
+          "width_m": 0.9,
+          "material": "wood",
+          "thickness_cm": 4.0,
+          "open": true
+        },
+        {
+          "id": 47,
+          "wall": 46,
+          "kind": "door",
+          "offset_m": 2.05,
+          "width_m": 0.9,
+          "material": "wood",
+          "thickness_cm": 4.0,
+          "open": false
+        },
+        {
+          "id": 49,
+          "wall": 48,
+          "kind": "door",
+          "offset_m": 2.05,
+          "width_m": 0.9,
+          "material": "wood",
+          "thickness_cm": 4.0,
+          "open": true
+        },
+        {
+          "id": 51,
+          "wall": 50,
+          "kind": "door",
+          "offset_m": 2.05,
+          "width_m": 0.9,
+          "material": "wood",
+          "thickness_cm": 4.0,
+          "open": false
+        },
+        {
+          "id": 53,
+          "wall": 52,
+          "kind": "door",
+          "offset_m": 2.05,
+          "width_m": 0.9,
+          "material": "wood",
+          "thickness_cm": 4.0,
+          "open": true
+        },
+        {
+          "id": 55,
+          "wall": 54,
+          "kind": "door",
+          "offset_m": 2.05,
+          "width_m": 0.9,
+          "material": "wood",
+          "thickness_cm": 4.0,
+          "open": true
+        },
+        {
+          "id": 57,
+          "wall": 56,
+          "kind": "door",
+          "offset_m": 2.05,
+          "width_m": 0.9,
+          "material": "wood",
+          "thickness_cm": 4.0,
+          "open": false
+        },
+        {
+          "id": 59,
+          "wall": 58,
+          "kind": "door",
+          "offset_m": 2.05,
+          "width_m": 0.9,
+          "material": "wood",
+          "thickness_cm": 4.0,
+          "open": true
+        },
+        {
+          "id": 61,
+          "wall": 60,
+          "kind": "door",
+          "offset_m": 2.05,
+          "width_m": 0.9,
+          "material": "wood",
+          "thickness_cm": 4.0,
+          "open": false
+        },
+        {
+          "id": 63,
+          "wall": 62,
+          "kind": "door",
+          "offset_m": 2.05,
+          "width_m": 0.9,
+          "material": "wood",
+          "thickness_cm": 4.0,
+          "open": true
+        },
+        {
+          "id": 65,
+          "wall": 64,
+          "kind": "door",
+          "offset_m": 2.05,
+          "width_m": 0.9,
+          "material": "wood",
+          "thickness_cm": 4.0,
+          "open": false
+        },
+        {
+          "id": 67,
+          "wall": 66,
+          "kind": "door",
+          "offset_m": 2.05,
+          "width_m": 0.9,
+          "material": "wood",
+          "thickness_cm": 4.0,
+          "open": true
+        },
+        {
+          "id": 69,
+          "wall": 68,
+          "kind": "door",
+          "offset_m": 2.05,
+          "width_m": 0.9,
+          "material": "wood",
+          "thickness_cm": 4.0,
+          "open": false
+        },
+        {
+          "id": 71,
+          "wall": 70,
+          "kind": "door",
+          "offset_m": 2.05,
+          "width_m": 0.9,
+          "material": "wood",
+          "thickness_cm": 4.0,
+          "open": false
+        },
+        {
+          "id": 73,
+          "wall": 72,
+          "kind": "door",
+          "offset_m": 2.05,
+          "width_m": 0.9,
+          "material": "wood",
+          "thickness_cm": 4.0,
+          "open": true
+        },
+        {
+          "id": 75,
+          "wall": 74,
+          "kind": "door",
+          "offset_m": 2.05,
+          "width_m": 0.9,
+          "material": "wood",
+          "thickness_cm": 4.0,
+          "open": false
+        },
+        {
+          "id": 77,
+          "wall": 76,
+          "kind": "door",
+          "offset_m": 2.05,
+          "width_m": 0.9,
+          "material": "wood",
+          "thickness_cm": 4.0,
+          "open": true
+        },
+        {
+          "id": 79,
+          "wall": 78,
+          "kind": "door",
+          "offset_m": 2.05,
+          "width_m": 0.9,
+          "material": "wood",
+          "thickness_cm": 4.0,
+          "open": false
+        },
+        {
+          "id": 81,
+          "wall": 80,
+          "kind": "door",
+          "offset_m": 2.05,
+          "width_m": 0.9,
+          "material": "wood",
+          "thickness_cm": 4.0,
+          "open": true
+        },
+        {
+          "id": 83,
+          "wall": 82,
+          "kind": "door",
+          "offset_m": 2.05,
+          "width_m": 0.9,
+          "material": "wood",
+          "thickness_cm": 4.0,
+          "open": false
+        },
+        {
+          "id": 85,
+          "wall": 84,
+          "kind": "door",
+          "offset_m": 2.05,
+          "width_m": 0.9,
+          "material": "wood",
+          "thickness_cm": 4.0,
+          "open": true
+        },
+        {
+          "id": 87,
+          "wall": 86,
+          "kind": "door",
+          "offset_m": 2.05,
+          "width_m": 0.9,
+          "material": "wood",
+          "thickness_cm": 4.0,
+          "open": true
+        },
+        {
+          "id": 89,
+          "wall": 88,
+          "kind": "door",
+          "offset_m": 2.05,
+          "width_m": 0.9,
+          "material": "wood",
+          "thickness_cm": 4.0,
+          "open": false
+        },
+        {
+          "id": 91,
+          "wall": 90,
+          "kind": "door",
+          "offset_m": 2.05,
+          "width_m": 0.9,
+          "material": "wood",
+          "thickness_cm": 4.0,
+          "open": true
+        },
+        {
+          "id": 93,
+          "wall": 92,
+          "kind": "door",
+          "offset_m": 2.05,
+          "width_m": 0.9,
+          "material": "wood",
+          "thickness_cm": 4.0,
+          "open": false
+        },
+        {
+          "id": 95,
+          "wall": 94,
+          "kind": "door",
+          "offset_m": 2.05,
+          "width_m": 0.9,
+          "material": "wood",
+          "thickness_cm": 4.0,
+          "open": true
+        },
+        {
+          "id": 97,
+          "wall": 96,
+          "kind": "door",
+          "offset_m": 2.05,
+          "width_m": 0.9,
+          "material": "wood",
+          "thickness_cm": 4.0,
+          "open": false
+        },
+        {
+          "id": 99,
+          "wall": 98,
+          "kind": "door",
+          "offset_m": 2.05,
+          "width_m": 0.9,
+          "material": "wood",
+          "thickness_cm": 4.0,
+          "open": true
+        },
+        {
+          "id": 101,
+          "wall": 100,
+          "kind": "door",
+          "offset_m": 2.05,
+          "width_m": 0.9,
+          "material": "wood",
+          "thickness_cm": 4.0,
+          "open": false
+        },
+        {
+          "id": 103,
+          "wall": 102,
+          "kind": "door",
+          "offset_m": 2.05,
+          "width_m": 0.9,
+          "material": "wood",
+          "thickness_cm": 4.0,
+          "open": false
+        },
+        {
+          "id": 105,
+          "wall": 104,
+          "kind": "door",
+          "offset_m": 2.05,
+          "width_m": 0.9,
+          "material": "wood",
+          "thickness_cm": 4.0,
+          "open": true
+        },
+        {
+          "id": 107,
+          "wall": 106,
+          "kind": "door",
+          "offset_m": 2.05,
+          "width_m": 0.9,
+          "material": "wood",
+          "thickness_cm": 4.0,
+          "open": false
+        },
+        {
+          "id": 109,
+          "wall": 108,
+          "kind": "door",
+          "offset_m": 2.05,
+          "width_m": 0.9,
+          "material": "wood",
+          "thickness_cm": 4.0,
+          "open": true
+        },
+        {
+          "id": 111,
+          "wall": 110,
+          "kind": "door",
+          "offset_m": 2.05,
+          "width_m": 0.9,
+          "material": "wood",
+          "thickness_cm": 4.0,
+          "open": false
+        },
+        {
+          "id": 113,
+          "wall": 112,
+          "kind": "door",
+          "offset_m": 2.05,
+          "width_m": 0.9,
+          "material": "wood",
+          "thickness_cm": 4.0,
+          "open": true
+        },
+        {
+          "id": 115,
+          "wall": 114,
+          "kind": "door",
+          "offset_m": 2.05,
+          "width_m": 0.9,
+          "material": "wood",
+          "thickness_cm": 4.0,
+          "open": false
+        },
+        {
+          "id": 117,
+          "wall": 116,
+          "kind": "door",
+          "offset_m": 2.05,
+          "width_m": 0.9,
+          "material": "wood",
+          "thickness_cm": 4.0,
+          "open": true
+        },
+        {
+          "id": 119,
+          "wall": 118,
+          "kind": "door",
+          "offset_m": 2.05,
+          "width_m": 0.9,
+          "material": "wood",
+          "thickness_cm": 4.0,
+          "open": true
+        },
+        {
+          "id": 121,
+          "wall": 120,
+          "kind": "door",
+          "offset_m": 2.05,
+          "width_m": 0.9,
+          "material": "wood",
+          "thickness_cm": 4.0,
+          "open": false
+        },
+        {
+          "id": 123,
+          "wall": 122,
+          "kind": "door",
+          "offset_m": 2.05,
+          "width_m": 0.9,
+          "material": "wood",
+          "thickness_cm": 4.0,
+          "open": true
+        },
+        {
+          "id": 125,
+          "wall": 124,
+          "kind": "door",
+          "offset_m": 2.05,
+          "width_m": 0.9,
+          "material": "wood",
+          "thickness_cm": 4.0,
+          "open": false
+        },
+        {
+          "id": 127,
+          "wall": 126,
+          "kind": "door",
+          "offset_m": 2.05,
+          "width_m": 0.9,
+          "material": "wood",
+          "thickness_cm": 4.0,
+          "open": true
+        },
+        {
+          "id": 129,
+          "wall": 128,
+          "kind": "door",
+          "offset_m": 2.05,
+          "width_m": 0.9,
+          "material": "wood",
+          "thickness_cm": 4.0,
+          "open": false
+        },
+        {
+          "id": 131,
+          "wall": 130,
+          "kind": "door",
+          "offset_m": 2.05,
+          "width_m": 0.9,
+          "material": "wood",
+          "thickness_cm": 4.0,
+          "open": true
+        },
+        {
+          "id": 133,
+          "wall": 132,
+          "kind": "door",
+          "offset_m": 2.05,
+          "width_m": 0.9,
+          "material": "wood",
+          "thickness_cm": 4.0,
+          "open": false
+        },
+        {
+          "id": 135,
+          "wall": 134,
+          "kind": "door",
+          "offset_m": 2.05,
+          "width_m": 0.9,
+          "material": "wood",
+          "thickness_cm": 4.0,
+          "open": false
+        },
+        {
+          "id": 137,
+          "wall": 136,
+          "kind": "door",
+          "offset_m": 2.05,
+          "width_m": 0.9,
+          "material": "wood",
+          "thickness_cm": 4.0,
+          "open": true
+        },
+        {
+          "id": 139,
+          "wall": 138,
+          "kind": "door",
+          "offset_m": 2.05,
+          "width_m": 0.9,
+          "material": "wood",
+          "thickness_cm": 4.0,
+          "open": false
+        },
+        {
+          "id": 141,
+          "wall": 140,
+          "kind": "door",
+          "offset_m": 2.05,
+          "width_m": 0.9,
+          "material": "wood",
+          "thickness_cm": 4.0,
+          "open": true
+        },
+        {
+          "id": 143,
+          "wall": 142,
+          "kind": "door",
+          "offset_m": 2.05,
+          "width_m": 0.9,
+          "material": "wood",
+          "thickness_cm": 4.0,
+          "open": false
+        },
+        {
+          "id": 145,
+          "wall": 144,
+          "kind": "door",
+          "offset_m": 2.05,
+          "width_m": 0.9,
+          "material": "wood",
+          "thickness_cm": 4.0,
+          "open": true
+        },
+        {
+          "id": 147,
+          "wall": 146,
+          "kind": "door",
+          "offset_m": 2.05,
+          "width_m": 0.9,
+          "material": "wood",
+          "thickness_cm": 4.0,
+          "open": false
+        },
+        {
+          "id": 149,
+          "wall": 148,
+          "kind": "door",
+          "offset_m": 2.05,
+          "width_m": 0.9,
+          "material": "wood",
+          "thickness_cm": 4.0,
+          "open": true
+        },
+        {
+          "id": 151,
+          "wall": 150,
+          "kind": "door",
+          "offset_m": 2.05,
+          "width_m": 0.9,
+          "material": "wood",
+          "thickness_cm": 4.0,
+          "open": true
+        },
+        {
+          "id": 153,
+          "wall": 152,
+          "kind": "door",
+          "offset_m": 2.05,
+          "width_m": 0.9,
+          "material": "wood",
+          "thickness_cm": 4.0,
+          "open": false
+        },
+        {
+          "id": 155,
+          "wall": 154,
+          "kind": "door",
+          "offset_m": 2.05,
+          "width_m": 0.9,
+          "material": "wood",
+          "thickness_cm": 4.0,
+          "open": true
+        },
+        {
+          "id": 157,
+          "wall": 156,
+          "kind": "door",
+          "offset_m": 2.05,
+          "width_m": 0.9,
+          "material": "wood",
+          "thickness_cm": 4.0,
+          "open": false
+        },
+        {
+          "id": 159,
+          "wall": 158,
+          "kind": "door",
+          "offset_m": 2.05,
+          "width_m": 0.9,
+          "material": "wood",
+          "thickness_cm": 4.0,
+          "open": true
+        },
+        {
+          "id": 161,
+          "wall": 160,
+          "kind": "door",
+          "offset_m": 2.05,
+          "width_m": 0.9,
+          "material": "wood",
+          "thickness_cm": 4.0,
+          "open": false
+        },
+        {
+          "id": 163,
+          "wall": 162,
+          "kind": "door",
+          "offset_m": 2.05,
+          "width_m": 0.9,
+          "material": "wood",
+          "thickness_cm": 4.0,
+          "open": true
+        },
+        {
+          "id": 165,
+          "wall": 164,
+          "kind": "door",
+          "offset_m": 2.05,
+          "width_m": 0.9,
+          "material": "wood",
+          "thickness_cm": 4.0,
+          "open": false
+        },
+        {
+          "id": 167,
+          "wall": 166,
+          "kind": "door",
+          "offset_m": 2.05,
+          "width_m": 0.9,
+          "material": "wood",
+          "thickness_cm": 4.0,
+          "open": true
+        },
+        {
+          "id": 169,
+          "wall": 168,
+          "kind": "door",
+          "offset_m": 2.05,
+          "width_m": 0.9,
+          "material": "wood",
+          "thickness_cm": 4.0,
+          "open": false
+        },
+        {
+          "id": 171,
+          "wall": 170,
+          "kind": "door",
+          "offset_m": 2.05,
+          "width_m": 0.9,
+          "material": "wood",
+          "thickness_cm": 4.0,
+          "open": false
+        },
+        {
+          "id": 173,
+          "wall": 172,
+          "kind": "door",
+          "offset_m": 2.05,
+          "width_m": 0.9,
+          "material": "wood",
+          "thickness_cm": 4.0,
+          "open": true
+        },
+        {
+          "id": 175,
+          "wall": 174,
+          "kind": "door",
+          "offset_m": 2.05,
+          "width_m": 0.9,
+          "material": "wood",
+          "thickness_cm": 4.0,
+          "open": false
+        },
+        {
+          "id": 177,
+          "wall": 176,
+          "kind": "door",
+          "offset_m": 2.05,
+          "width_m": 0.9,
+          "material": "wood",
+          "thickness_cm": 4.0,
+          "open": true
+        },
+        {
+          "id": 179,
+          "wall": 178,
+          "kind": "door",
+          "offset_m": 2.05,
+          "width_m": 0.9,
+          "material": "wood",
+          "thickness_cm": 4.0,
+          "open": false
+        },
+        {
+          "id": 181,
+          "wall": 180,
+          "kind": "door",
+          "offset_m": 2.05,
+          "width_m": 0.9,
+          "material": "wood",
+          "thickness_cm": 4.0,
+          "open": true
+        },
+        {
+          "id": 183,
+          "wall": 182,
+          "kind": "door",
+          "offset_m": 2.05,
+          "width_m": 0.9,
+          "material": "wood",
+          "thickness_cm": 4.0,
+          "open": false
+        },
+        {
+          "id": 185,
+          "wall": 184,
+          "kind": "door",
+          "offset_m": 2.05,
+          "width_m": 0.9,
+          "material": "wood",
+          "thickness_cm": 4.0,
+          "open": true
+        },
+        {
+          "id": 187,
+          "wall": 186,
+          "kind": "door",
+          "offset_m": 2.05,
+          "width_m": 0.9,
+          "material": "wood",
+          "thickness_cm": 4.0,
+          "open": false
+        },
+        {
+          "id": 189,
+          "wall": 188,
+          "kind": "door",
+          "offset_m": 2.05,
+          "width_m": 0.9,
+          "material": "wood",
+          "thickness_cm": 4.0,
+          "open": true
+        },
+        {
+          "id": 191,
+          "wall": 190,
+          "kind": "door",
+          "offset_m": 2.05,
+          "width_m": 0.9,
+          "material": "wood",
+          "thickness_cm": 4.0,
+          "open": true
+        },
+        {
+          "id": 193,
+          "wall": 192,
+          "kind": "door",
+          "offset_m": 2.05,
+          "width_m": 0.9,
+          "material": "wood",
+          "thickness_cm": 4.0,
+          "open": false
+        },
+        {
+          "id": 195,
+          "wall": 194,
+          "kind": "door",
+          "offset_m": 2.05,
+          "width_m": 0.9,
+          "material": "wood",
+          "thickness_cm": 4.0,
+          "open": true
+        },
+        {
+          "id": 197,
+          "wall": 196,
+          "kind": "door",
+          "offset_m": 2.05,
+          "width_m": 0.9,
+          "material": "wood",
+          "thickness_cm": 4.0,
+          "open": false
+        },
+        {
+          "id": 199,
+          "wall": 198,
+          "kind": "door",
+          "offset_m": 2.05,
+          "width_m": 0.9,
+          "material": "wood",
+          "thickness_cm": 4.0,
+          "open": true
+        },
+        {
+          "id": 201,
+          "wall": 200,
+          "kind": "door",
+          "offset_m": 2.05,
+          "width_m": 0.9,
+          "material": "wood",
+          "thickness_cm": 4.0,
+          "open": false
+        },
+        {
+          "id": 203,
+          "wall": 202,
+          "kind": "door",
+          "offset_m": 2.05,
+          "width_m": 0.9,
+          "material": "wood",
+          "thickness_cm": 4.0,
+          "open": true
+        },
+        {
+          "id": 205,
+          "wall": 204,
+          "kind": "door",
+          "offset_m": 2.05,
+          "width_m": 0.9,
+          "material": "wood",
+          "thickness_cm": 4.0,
+          "open": false
+        },
+        {
+          "id": 207,
+          "wall": 206,
+          "kind": "door",
+          "offset_m": 2.05,
+          "width_m": 0.9,
+          "material": "wood",
+          "thickness_cm": 4.0,
+          "open": true
+        },
+        {
+          "id": 209,
+          "wall": 208,
+          "kind": "door",
+          "offset_m": 2.05,
+          "width_m": 0.9,
+          "material": "wood",
+          "thickness_cm": 4.0,
+          "open": false
+        },
+        {
+          "id": 211,
+          "wall": 210,
+          "kind": "door",
+          "offset_m": 2.05,
+          "width_m": 0.9,
+          "material": "wood",
+          "thickness_cm": 4.0,
+          "open": false
+        },
+        {
+          "id": 213,
+          "wall": 212,
+          "kind": "door",
+          "offset_m": 2.05,
+          "width_m": 0.9,
+          "material": "wood",
+          "thickness_cm": 4.0,
+          "open": true
+        },
+        {
+          "id": 215,
+          "wall": 214,
+          "kind": "door",
+          "offset_m": 2.05,
+          "width_m": 0.9,
+          "material": "wood",
+          "thickness_cm": 4.0,
+          "open": false
+        },
+        {
+          "id": 217,
+          "wall": 216,
+          "kind": "door",
+          "offset_m": 2.05,
+          "width_m": 0.9,
+          "material": "wood",
+          "thickness_cm": 4.0,
+          "open": true
+        },
+        {
+          "id": 219,
+          "wall": 218,
+          "kind": "door",
+          "offset_m": 2.05,
+          "width_m": 0.9,
+          "material": "wood",
+          "thickness_cm": 4.0,
+          "open": false
+        },
+        {
+          "id": 221,
+          "wall": 220,
+          "kind": "door",
+          "offset_m": 2.05,
+          "width_m": 0.9,
+          "material": "wood",
+          "thickness_cm": 4.0,
+          "open": true
+        },
+        {
+          "id": 223,
+          "wall": 222,
+          "kind": "door",
+          "offset_m": 2.05,
+          "width_m": 0.9,
+          "material": "wood",
+          "thickness_cm": 4.0,
+          "open": false
+        },
+        {
+          "id": 225,
+          "wall": 224,
+          "kind": "door",
+          "offset_m": 2.05,
+          "width_m": 0.9,
+          "material": "wood",
+          "thickness_cm": 4.0,
+          "open": true
+        },
+        {
+          "id": 227,
+          "wall": 226,
+          "kind": "door",
+          "offset_m": 2.05,
+          "width_m": 0.9,
+          "material": "wood",
+          "thickness_cm": 4.0,
+          "open": false
+        },
+        {
+          "id": 229,
+          "wall": 228,
+          "kind": "door",
+          "offset_m": 2.05,
+          "width_m": 0.9,
+          "material": "wood",
+          "thickness_cm": 4.0,
+          "open": true
+        },
+        {
+          "id": 231,
+          "wall": 230,
+          "kind": "door",
+          "offset_m": 2.05,
+          "width_m": 0.9,
+          "material": "wood",
+          "thickness_cm": 4.0,
+          "open": true
+        },
+        {
+          "id": 233,
+          "wall": 232,
+          "kind": "door",
+          "offset_m": 2.05,
+          "width_m": 0.9,
+          "material": "wood",
+          "thickness_cm": 4.0,
+          "open": false
+        },
+        {
+          "id": 235,
+          "wall": 234,
+          "kind": "door",
+          "offset_m": 2.05,
+          "width_m": 0.9,
+          "material": "wood",
+          "thickness_cm": 4.0,
+          "open": true
+        },
+        {
+          "id": 237,
+          "wall": 236,
+          "kind": "door",
+          "offset_m": 2.05,
+          "width_m": 0.9,
+          "material": "wood",
+          "thickness_cm": 4.0,
+          "open": false
+        },
+        {
+          "id": 239,
+          "wall": 238,
+          "kind": "door",
+          "offset_m": 2.05,
+          "width_m": 0.9,
+          "material": "wood",
+          "thickness_cm": 4.0,
+          "open": true
+        },
+        {
+          "id": 241,
+          "wall": 240,
+          "kind": "door",
+          "offset_m": 2.05,
+          "width_m": 0.9,
+          "material": "wood",
+          "thickness_cm": 4.0,
+          "open": false
+        },
+        {
+          "id": 243,
+          "wall": 242,
+          "kind": "door",
+          "offset_m": 2.05,
+          "width_m": 0.9,
+          "material": "wood",
+          "thickness_cm": 4.0,
+          "open": true
+        },
+        {
+          "id": 245,
+          "wall": 244,
+          "kind": "door",
+          "offset_m": 2.05,
+          "width_m": 0.9,
+          "material": "wood",
+          "thickness_cm": 4.0,
+          "open": false
+        },
+        {
+          "id": 247,
+          "wall": 246,
+          "kind": "door",
+          "offset_m": 2.05,
+          "width_m": 0.9,
+          "material": "wood",
+          "thickness_cm": 4.0,
+          "open": true
+        },
+        {
+          "id": 249,
+          "wall": 248,
+          "kind": "door",
+          "offset_m": 2.05,
+          "width_m": 0.9,
+          "material": "wood",
+          "thickness_cm": 4.0,
+          "open": false
+        },
+        {
+          "id": 251,
+          "wall": 250,
+          "kind": "door",
+          "offset_m": 2.05,
+          "width_m": 0.9,
+          "material": "wood",
+          "thickness_cm": 4.0,
+          "open": false
+        },
+        {
+          "id": 253,
+          "wall": 252,
+          "kind": "door",
+          "offset_m": 2.05,
+          "width_m": 0.9,
+          "material": "wood",
+          "thickness_cm": 4.0,
+          "open": true
+        },
+        {
+          "id": 255,
+          "wall": 254,
+          "kind": "door",
+          "offset_m": 2.05,
+          "width_m": 0.9,
+          "material": "wood",
+          "thickness_cm": 4.0,
+          "open": false
+        },
+        {
+          "id": 257,
+          "wall": 256,
+          "kind": "door",
+          "offset_m": 2.05,
+          "width_m": 0.9,
+          "material": "wood",
+          "thickness_cm": 4.0,
+          "open": true
+        },
+        {
+          "id": 259,
+          "wall": 258,
+          "kind": "door",
+          "offset_m": 2.05,
+          "width_m": 0.9,
+          "material": "wood",
+          "thickness_cm": 4.0,
+          "open": false
+        },
+        {
+          "id": 261,
+          "wall": 260,
+          "kind": "door",
+          "offset_m": 2.05,
+          "width_m": 0.9,
+          "material": "wood",
+          "thickness_cm": 4.0,
+          "open": true
+        },
+        {
+          "id": 263,
+          "wall": 262,
+          "kind": "door",
+          "offset_m": 2.05,
+          "width_m": 0.9,
+          "material": "wood",
+          "thickness_cm": 4.0,
+          "open": false
+        },
+        {
+          "id": 265,
+          "wall": 264,
+          "kind": "door",
+          "offset_m": 2.05,
+          "width_m": 0.9,
+          "material": "wood",
+          "thickness_cm": 4.0,
+          "open": true
+        },
+        {
+          "id": 267,
+          "wall": 266,
+          "kind": "door",
+          "offset_m": 2.05,
+          "width_m": 0.9,
+          "material": "wood",
+          "thickness_cm": 4.0,
+          "open": false
+        },
+        {
+          "id": 269,
+          "wall": 268,
+          "kind": "door",
+          "offset_m": 2.05,
+          "width_m": 0.9,
+          "material": "wood",
+          "thickness_cm": 4.0,
+          "open": true
+        },
+        {
+          "id": 271,
+          "wall": 270,
+          "kind": "door",
+          "offset_m": 2.05,
+          "width_m": 0.9,
+          "material": "wood",
+          "thickness_cm": 4.0,
+          "open": true
+        },
+        {
+          "id": 273,
+          "wall": 272,
+          "kind": "door",
+          "offset_m": 2.05,
+          "width_m": 0.9,
+          "material": "wood",
+          "thickness_cm": 4.0,
+          "open": false
+        },
+        {
+          "id": 275,
+          "wall": 274,
+          "kind": "door",
+          "offset_m": 2.05,
+          "width_m": 0.9,
+          "material": "wood",
+          "thickness_cm": 4.0,
+          "open": true
+        },
+        {
+          "id": 277,
+          "wall": 276,
+          "kind": "door",
+          "offset_m": 2.05,
+          "width_m": 0.9,
+          "material": "wood",
+          "thickness_cm": 4.0,
+          "open": false
+        },
+        {
+          "id": 279,
+          "wall": 278,
+          "kind": "door",
+          "offset_m": 2.05,
+          "width_m": 0.9,
+          "material": "wood",
+          "thickness_cm": 4.0,
+          "open": true
+        },
+        {
+          "id": 281,
+          "wall": 280,
+          "kind": "door",
+          "offset_m": 2.05,
+          "width_m": 0.9,
+          "material": "wood",
+          "thickness_cm": 4.0,
+          "open": false
+        },
+        {
+          "id": 283,
+          "wall": 282,
+          "kind": "door",
+          "offset_m": 2.05,
+          "width_m": 0.9,
+          "material": "wood",
+          "thickness_cm": 4.0,
+          "open": true
+        },
+        {
+          "id": 285,
+          "wall": 284,
+          "kind": "door",
+          "offset_m": 2.05,
+          "width_m": 0.9,
+          "material": "wood",
+          "thickness_cm": 4.0,
+          "open": false
+        },
+        {
+          "id": 287,
+          "wall": 286,
+          "kind": "door",
+          "offset_m": 2.05,
+          "width_m": 0.9,
+          "material": "wood",
+          "thickness_cm": 4.0,
+          "open": true
+        },
+        {
+          "id": 289,
+          "wall": 288,
+          "kind": "door",
+          "offset_m": 2.05,
+          "width_m": 0.9,
+          "material": "wood",
+          "thickness_cm": 4.0,
+          "open": false
+        }
+      ],
+      "rooms": []
+    }
+  ],
+  "routers": [
+    {
+      "id": 290,
+      "name": "Router 1",
+      "floor": 1,
+      "position_m": [
+        13.0,
+        10.5
+      ],
+      "height_m": 2.5,
+      "orientation_deg": 0.0,
+      "spec": {
+        "id": "generic-wifi6",
+        "vendor": "Generic",
+        "model": "Generic Wi-Fi 6",
+        "standard": "ax",
+        "antennas": 4,
+        "tx_power_dbm": {
+          "ghz_2_4": 20.0,
+          "ghz_5": 20.0
+        },
+        "antenna_gain_dbi": {
+          "ghz_2_4": 3.0,
+          "ghz_5": 3.0
+        },
+        "channel_width_mhz": {
+          "ghz_2_4": 40,
+          "ghz_5": 160
+        },
+        "pattern": {
+          "kind": "omni"
+        }
+      }
+    },
+    {
+      "id": 291,
+      "name": "Router 2",
+      "floor": 1,
+      "position_m": [
+        38.0,
+        10.5
+      ],
+      "height_m": 2.5,
+      "orientation_deg": 0.0,
+      "spec": {
+        "id": "generic-wifi6",
+        "vendor": "Generic",
+        "model": "Generic Wi-Fi 6",
+        "standard": "ax",
+        "antennas": 4,
+        "tx_power_dbm": {
+          "ghz_2_4": 20.0,
+          "ghz_5": 20.0
+        },
+        "antenna_gain_dbi": {
+          "ghz_2_4": 3.0,
+          "ghz_5": 3.0
+        },
+        "channel_width_mhz": {
+          "ghz_2_4": 40,
+          "ghz_5": 160
+        },
+        "pattern": {
+          "kind": "omni"
+        }
+      }
+    },
+    {
+      "id": 292,
+      "name": "Router 3",
+      "floor": 1,
+      "position_m": [
+        13.0,
+        30.5
+      ],
+      "height_m": 2.5,
+      "orientation_deg": 0.0,
+      "spec": {
+        "id": "generic-wifi6",
+        "vendor": "Generic",
+        "model": "Generic Wi-Fi 6",
+        "standard": "ax",
+        "antennas": 4,
+        "tx_power_dbm": {
+          "ghz_2_4": 20.0,
+          "ghz_5": 20.0
+        },
+        "antenna_gain_dbi": {
+          "ghz_2_4": 3.0,
+          "ghz_5": 3.0
+        },
+        "channel_width_mhz": {
+          "ghz_2_4": 40,
+          "ghz_5": 160
+        },
+        "pattern": {
+          "kind": "omni"
+        }
+      }
+    },
+    {
+      "id": 293,
+      "name": "Router 4",
+      "floor": 1,
+      "position_m": [
+        38.0,
+        30.5
+      ],
+      "height_m": 2.5,
+      "orientation_deg": 0.0,
+      "spec": {
+        "id": "generic-wifi6",
+        "vendor": "Generic",
+        "model": "Generic Wi-Fi 6",
+        "standard": "ax",
+        "antennas": 4,
+        "tx_power_dbm": {
+          "ghz_2_4": 20.0,
+          "ghz_5": 20.0
+        },
+        "antenna_gain_dbi": {
+          "ghz_2_4": 3.0,
+          "ghz_5": 3.0
+        },
+        "channel_width_mhz": {
+          "ghz_2_4": 40,
+          "ghz_5": 160
+        },
+        "pattern": {
+          "kind": "omni"
+        }
+      }
+    }
+  ],
+  "settings": {
+    "grid_m": 0.25,
+    "receiver_height_m": 1.0,
+    "receiver_gain_dbi": 0.0,
+    "sensitivity_dbm": -90.0,
+    "dead_zone_dbm": -75.0,
+    "path_loss_exponent": {
+      "ghz_2_4": 2.0,
+      "ghz_5": 2.0
+    },
+    "reflection_order": 2,
+    "diffraction_order": 2,
+    "time_budget_s": 60.0
+  },
+  "tables": {
+    "attenuation_db_per_cm": {
+      "drywall": {
+        "ghz_2_4": 0.3,
+        "ghz_5": 0.4
+      },
+      "brick": {
+        "ghz_2_4": 0.7,
+        "ghz_5": 1.0
+      },
+      "reinforced_concrete": {
+        "ghz_2_4": 1.0,
+        "ghz_5": 1.4
+      },
+      "glass": {
+        "ghz_2_4": 3.0,
+        "ghz_5": 4.0
+      },
+      "wood": {
+        "ghz_2_4": 0.4,
+        "ghz_5": 0.6
+      }
+    },
+    "reflection_loss_db": {
+      "drywall": 10.0,
+      "brick": 8.0,
+      "reinforced_concrete": 6.0,
+      "glass": 8.0,
+      "wood": 10.0
+    },
+    "slab_loss_db": {
+      "drywall": {
+        "ghz_2_4": 4.0,
+        "ghz_5": 6.0
+      },
+      "brick": {
+        "ghz_2_4": 12.0,
+        "ghz_5": 16.0
+      },
+      "reinforced_concrete": {
+        "ghz_2_4": 18.0,
+        "ghz_5": 24.0
+      },
+      "glass": {
+        "ghz_2_4": 8.0,
+        "ghz_5": 12.0
+      },
+      "wood": {
+        "ghz_2_4": 6.0,
+        "ghz_5": 9.0
+      }
+    }
+  }
+}
