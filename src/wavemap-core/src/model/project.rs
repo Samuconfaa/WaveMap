@@ -286,6 +286,51 @@ impl Project {
         Ok(id)
     }
 
+    /// Removes a wall and the openings hosted on it. Returns `false` if the wall does not exist.
+    pub fn remove_wall(&mut self, floor: FloorId, wall: WallId) -> bool {
+        let Ok(f) = self.floor_mut(floor) else {
+            return false;
+        };
+        let before = f.walls.len();
+        f.walls.retain(|w| w.id != wall);
+        f.openings.retain(|o| o.wall != wall);
+        f.walls.len() != before
+    }
+
+    /// Removes an opening. Returns `false` if it does not exist.
+    pub fn remove_opening(&mut self, floor: FloorId, opening: OpeningId) -> bool {
+        let Ok(f) = self.floor_mut(floor) else {
+            return false;
+        };
+        let before = f.openings.len();
+        f.openings.retain(|o| o.id != opening);
+        f.openings.len() != before
+    }
+
+    /// Removes a named room. Returns `false` if it does not exist.
+    pub fn remove_room(&mut self, floor: FloorId, room: RoomId) -> bool {
+        let Ok(f) = self.floor_mut(floor) else {
+            return false;
+        };
+        let before = f.rooms.len();
+        f.rooms.retain(|r| r.id != room);
+        f.rooms.len() != before
+    }
+
+    /// Removes a floor with its walls, openings, rooms and the routers placed on it.
+    /// Returns `false` if it does not exist.
+    pub fn remove_floor(&mut self, floor: FloorId) -> bool {
+        let before = self.floors.len();
+        self.floors.retain(|f| f.id != floor);
+        self.routers.retain(|r| r.floor != floor);
+        self.floors.len() != before
+    }
+
+    /// Mutable access to a floor (rename, slab material, reorder-safe edits).
+    pub fn floor_mut_by_id(&mut self, id: FloorId) -> Option<&mut Floor> {
+        self.floors.iter_mut().find(|f| f.id == id)
+    }
+
     /// Places a router. The spec is copied into the instance (snapshot).
     pub fn add_router(
         &mut self,
@@ -316,6 +361,40 @@ impl Project {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn removing_a_wall_removes_its_openings() {
+        let mut prj = Project::new("t");
+        let f = prj.add_floor("G", 0.0, Material::Brick).unwrap();
+        let w = prj
+            .add_wall(f, p(0.0, 0.0), p(4.0, 0.0), Material::Brick, 12.0)
+            .unwrap();
+        prj.add_opening(
+            f,
+            w,
+            OpeningKind::Door,
+            1.0,
+            0.9,
+            Material::Wood,
+            4.0,
+            false,
+        )
+        .unwrap();
+        assert!(prj.remove_wall(f, w));
+        assert!(!prj.remove_wall(f, w));
+        assert!(prj.floors[0].openings.is_empty());
+        assert!(prj.check_integrity().is_ok());
+    }
+
+    #[test]
+    fn removing_a_floor_removes_its_routers() {
+        let mut prj = Project::new("t");
+        let f = prj.add_floor("G", 0.0, Material::Brick).unwrap();
+        prj.add_router(f, "r", p(1.0, 1.0), 1.0, 0.0, RouterSpec::generic())
+            .unwrap();
+        assert!(prj.remove_floor(f));
+        assert!(prj.routers.is_empty() && prj.floors.is_empty());
+    }
 
     fn p(x: f64, y: f64) -> DVec2 {
         DVec2::new(x, y)
