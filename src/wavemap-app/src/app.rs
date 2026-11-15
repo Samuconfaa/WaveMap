@@ -10,7 +10,7 @@ use wavemap_core::router_db::default_user_db_path;
 use wavemap_core::{Band, PersistError, RouterCatalog, load_project, save_project};
 
 use crate::i18n::t;
-use crate::jobs::SimRunner;
+use crate::jobs::{SimRunner, fill, quality_message};
 use crate::state::{AppState, Selection, UserError};
 use crate::ui::canvas::{self, Editor};
 use crate::ui::panels::routers::{self, RoutersUi};
@@ -329,11 +329,22 @@ impl WaveMapApp {
                 self.sim.cancel();
             }
             let p = self.sim.progress().unwrap_or(0.0);
-            ui.add(egui::ProgressBar::new(p).desired_width(140.0).text(format!(
-                "{} {:.0}%",
-                t("sim.running"),
-                p * 100.0
-            )));
+            let mut text = format!("{} {:.0}%", t("sim.running"), p * 100.0);
+            if let Some((level, restarts)) = self.sim.running_level() {
+                if level > 0 {
+                    text += &format!(
+                        " · {}",
+                        fill(&t("sim.running.level"), &[("level", level.to_string())])
+                    );
+                }
+                if restarts > 0 {
+                    text += &format!(
+                        " · {}",
+                        fill(&t("sim.running.restarts"), &[("n", restarts.to_string())])
+                    );
+                }
+            }
+            ui.add(egui::ProgressBar::new(p).desired_width(220.0).text(text));
         } else {
             if ui.button(t("sim.run")).clicked() {
                 if let Err(e) = self.sim.start(&self.state, self.band) {
@@ -359,15 +370,27 @@ impl WaveMapApp {
             ui.label(t(self.editor.tools.tool.hint_key()));
             ui.separator();
             ui.label(t("status.accuracy"));
-            if self.sim.has_result_for(self.state.floor) {
-                ui.separator();
-                if self.sim.is_stale(self.state.revision()) {
-                    ui.label(
-                        RichText::new(t("sim.stale")).color(egui::Color32::from_rgb(220, 160, 30)),
-                    );
+        });
+        if !self.sim.has_result_for(self.state.floor) {
+            return;
+        }
+        // The result line has its own row and wraps: the quality warning must never be cut.
+        let warn_color = egui::Color32::from_rgb(220, 160, 30);
+        ui.horizontal_wrapped(|ui| {
+            if let Some(q) = self.sim.quality_for(self.state.floor) {
+                let (msg, warn) = quality_message(q);
+                if warn {
+                    ui.label(RichText::new(msg).color(warn_color))
+                        .on_hover_text(t("sim.quality.hint"));
                 } else {
-                    ui.label(t("sim.debug_note"));
+                    ui.label(msg);
                 }
+                ui.separator();
+            }
+            if self.sim.is_stale(self.state.revision()) {
+                ui.label(RichText::new(t("sim.stale")).color(warn_color));
+            } else {
+                ui.label(t("sim.debug_note"));
             }
         });
     }

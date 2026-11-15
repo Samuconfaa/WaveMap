@@ -156,5 +156,16 @@
   "sim.err.floor_not_found": "Floor not found",
   "sim.err.grid_too_large": "The area is too large for the chosen resolution",
   "sim.err.invalid": "Invalid simulation parameters",
-  "sim.err.worker_lost": "The simulation stopped unexpectedly"
+  "sim.err.worker_lost": "The simulation stopped unexpectedly",
+  "sim.err.over_budget": "Simulation stopped: over the time budget",
+  "sim.running.level": "reduced quality, level {level}",
+  "sim.running.restarts": "restarted {n} times",
+  "sim.quality.full": "Full quality, computed in {elapsed} s",
+  "sim.quality.degraded": "Reduced quality (level {level} of 5) to stay within {budget} s",
+  "sim.quality.grid": "resolution reduced to {value} m",
+  "sim.quality.reflections": "reflections limited to {value}",
+  "sim.quality.diffraction": "diffraction limited to {value}",
+  "sim.quality.restarts": "restarted {value} times at lower quality",
+  "sim.quality.over_budget": "still over the time budget ({elapsed} s of {budget} s)",
+  "sim.quality.hint": "For full quality: a coarser resolution in the settings, fewer routers, or a longer time limit."
 }

@@ -156,5 +156,16 @@
   "sim.err.floor_not_found": "Piano non trovato",
   "sim.err.grid_too_large": "L'area è troppo grande per la risoluzione scelta",
   "sim.err.invalid": "Parametri di simulazione non validi",
-  "sim.err.worker_lost": "La simulazione si è interrotta in modo imprevisto"
+  "sim.err.worker_lost": "La simulazione si è interrotta in modo imprevisto",
+  "sim.err.over_budget": "Simulazione fermata: supera il tempo previsto",
+  "sim.running.level": "qualità ridotta, livello {level}",
+  "sim.running.restarts": "ripartita {n} volte",
+  "sim.quality.full": "Qualità piena, calcolata in {elapsed} s",
+  "sim.quality.degraded": "Qualità ridotta (livello {level} di 5) per restare entro {budget} s",
+  "sim.quality.grid": "risoluzione ridotta a {value} m",
+  "sim.quality.reflections": "riflessioni limitate a {value}",
+  "sim.quality.diffraction": "diffrazione limitata a {value}",
+  "sim.quality.restarts": "ripartita {value} volte a qualità più bassa",
+  "sim.quality.over_budget": "anche così supera il tempo previsto ({elapsed} s su {budget} s)",
+  "sim.quality.hint": "Per la qualità piena: risoluzione più grossolana nelle impostazioni, meno router, oppure un tempo massimo più lungo."
 }

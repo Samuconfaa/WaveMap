@@ -9,9 +9,84 @@ use std::sync::Arc;
 use eframe::egui::{ColorImage, Context, TextureHandle, TextureId, TextureOptions};
 use glam::DVec2;
 use wavemap_core::{Band, FloorId};
-use wavemap_sim::{FloorResult, JobHandle, NO_ROUTER, RayTracing2D, Scene, SimError, SimRequest};
+use wavemap_sim::{
+    FloorResult, JobHandle, NO_ROUTER, QualityReport, RayTracing2D, Scene, SimError, SimRequest,
+};
 
+use crate::i18n::t;
 use crate::state::AppState;
+
+/// `template` with each `{name}` replaced by its value.
+pub fn fill(template: &str, values: &[(&str, String)]) -> String {
+    values
+        .iter()
+        .fold(template.to_owned(), |acc, (name, value)| {
+            acc.replace(&format!("{{{name}}}"), value)
+        })
+}
+
+/// Seconds for the user: one decimal below 10 s, whole seconds above.
+fn seconds(s: f64) -> String {
+    if s < 10.0 {
+        format!("{s:.1}")
+    } else {
+        format!("{s:.0}")
+    }
+}
+
+/// What the user is told about the quality of a result: the main line and whether it is a
+/// warning (reduced quality or over budget). Only the parameters that changed are listed.
+pub fn quality_message(q: &QualityReport) -> (String, bool) {
+    let mut parts = Vec::new();
+    if q.used.grid_m != q.configured.grid_m {
+        parts.push(fill(
+            &t("sim.quality.grid"),
+            &[("value", format!("{}", q.used.grid_m))],
+        ));
+    }
+    if q.used.reflection_order != q.configured.reflection_order {
+        parts.push(fill(
+            &t("sim.quality.reflections"),
+            &[("value", q.used.reflection_order.to_string())],
+        ));
+    }
+    if q.used.diffraction_order != q.configured.diffraction_order {
+        parts.push(fill(
+            &t("sim.quality.diffraction"),
+            &[("value", q.used.diffraction_order.to_string())],
+        ));
+    }
+    if q.restarts > 0 {
+        parts.push(fill(
+            &t("sim.quality.restarts"),
+            &[("value", q.restarts.to_string())],
+        ));
+    }
+    let budget = q.budget_s.map(seconds).unwrap_or_default();
+    if q.over_budget {
+        parts.push(fill(
+            &t("sim.quality.over_budget"),
+            &[
+                ("elapsed", seconds(q.elapsed_s)),
+                ("budget", budget.clone()),
+            ],
+        ));
+    }
+    let head = if q.is_degraded() {
+        fill(
+            &t("sim.quality.degraded"),
+            &[("level", q.level.index().to_string()), ("budget", budget)],
+        )
+    } else {
+        fill(&t("sim.quality.full"), &[("elapsed", seconds(q.elapsed_s))])
+    };
+    let warn = q.is_degraded() || q.over_budget;
+    if parts.is_empty() {
+        (head, warn)
+    } else {
+        (format!("{head}: {}.", parts.join(", ")), warn)
+    }
+}
 
 /// Power mapped to black in the provisional view (dBm).
 pub const GRAY_MIN_DBM: f32 = -100.0;
@@ -46,6 +121,8 @@ pub fn gray_image(result: &FloorResult) -> ColorImage {
 pub struct Finished {
     /// The grid.
     pub result: FloorResult,
+    /// Quality level the grid was computed at.
+    pub quality: QualityReport,
     /// Project revision the simulation was started from.
     pub revision: u64,
     texture: Option<TextureHandle>,
@@ -81,6 +158,21 @@ impl SimRunner {
         self.job.as_ref().map(|j| j.control().progress())
     }
 
+    /// Quality level and restarts of the running job (level 0 = full quality).
+    pub fn running_level(&self) -> Option<(u8, u8)> {
+        self.job
+            .as_ref()
+            .map(|j| (j.control().level(), j.control().restarts()))
+    }
+
+    /// Quality of the kept result of `floor`, if any.
+    pub fn quality_for(&self, floor: Option<FloorId>) -> Option<&QualityReport> {
+        self.finished
+            .as_ref()
+            .filter(|f| Some(f.result.floor) == floor)
+            .map(|f| &f.quality)
+    }
+
     /// Starts a simulation of the floor shown in the canvas. Replaces nothing until it ends.
     pub fn start(&mut self, state: &AppState, band: Band) -> Result<(), SimError> {
         if self.is_running() {
@@ -99,6 +191,7 @@ impl SimRunner {
             scene,
             request,
             None,
+            true,
         ));
         Ok(())
     }
@@ -116,9 +209,10 @@ impl SimRunner {
         let outcome = self.job.as_mut()?.try_result()?;
         self.job = None;
         match outcome {
-            Ok(result) => {
+            Ok(output) => {
                 self.finished = Some(Finished {
-                    result,
+                    result: output.result,
+                    quality: output.quality,
                     revision: self.started_rev,
                     texture: None,
                 });
@@ -161,8 +255,14 @@ impl SimRunner {
             return None;
         }
         if f.texture.is_none() {
-            f.texture =
-                Some(ctx.load_texture("sim_debug", gray_image(&f.result), TextureOptions::NEAREST));
+            // A coarser grid than configured is smoothed for display only (bilinear filter);
+            // the values of the cells are unchanged.
+            let filter = if f.quality.used.grid_m > f.quality.configured.grid_m {
+                TextureOptions::LINEAR
+            } else {
+                TextureOptions::NEAREST
+            };
+            f.texture = Some(ctx.load_texture("sim_debug", gray_image(&f.result), filter));
         }
         let texture = f.texture.as_ref()?.id();
         Some(ResultLayer {
@@ -177,6 +277,51 @@ impl SimRunner {
 mod tests {
     use super::*;
     use wavemap_core::fixtures::apartment_2br;
+
+    use wavemap_sim::degrade::{Quality, QualityLevel};
+
+    fn report(level: u8, used: (u8, u8, f64), over: bool) -> QualityReport {
+        let q = |(r, d, g): (u8, u8, f64)| Quality {
+            reflection_order: r,
+            diffraction_order: d,
+            grid_m: g,
+        };
+        QualityReport {
+            level: QualityLevel::new(level).expect("level"),
+            used: q(used),
+            configured: q((2, 2, 0.25)),
+            restarts: 0,
+            budget_s: Some(60.0),
+            predicted_s: Some(1.0),
+            elapsed_s: 73.2,
+            over_budget: over,
+        }
+    }
+
+    #[test]
+    fn fill_replaces_every_placeholder() {
+        assert_eq!(
+            fill("{a} di {b}, {a}", &[("a", "1".into()), ("b", "5".into())]),
+            "1 di 5, 1"
+        );
+    }
+
+    #[test]
+    fn t39_quality_message_lists_only_what_changed() {
+        crate::i18n::set_lang(crate::i18n::Lang::It);
+        let (full, warn) = quality_message(&report(0, (2, 2, 0.25), false));
+        assert!(!warn);
+        assert!(full.starts_with("Qualità piena"), "{full}");
+        let (msg, warn) = quality_message(&report(3, (1, 1, 0.5), false));
+        assert!(warn);
+        assert!(msg.contains("livello 3 di 5"), "{msg}");
+        assert!(msg.contains("risoluzione ridotta a 0.5 m"), "{msg}");
+        assert!(msg.contains("diffrazione limitata a 1"), "{msg}");
+        assert!(msg.contains("riflessioni limitate a 1"), "{msg}");
+        let (msg, warn) = quality_message(&report(4, (1, 0, 0.5), true));
+        assert!(warn);
+        assert!(msg.contains("73 s su 60 s"), "{msg}");
+    }
 
     #[test]
     fn gray_scale_is_clamped_and_monotonic() {
