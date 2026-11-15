@@ -33,11 +33,11 @@ Valori analitici di riferimento (default: 2.45 GHz / 5.50 GHz, `n = 2`, TX 20 dB
 | T15 | Propagazione | Free-space 5 GHz a 5 m | Nessun muro, `n = 2` | −38.3 dBm ±0.1 | A | 06 | ✅ |`analytic::t15_free_space_5_ghz_at_5_m` (−38.2 dBm, entro ±0.1) |
 | T16 | Propagazione | Esponente di perdita | `n = 3` a 10 m | Variazione = 10·(3−2)·log10(10) = 10 dB rispetto a `n = 2` | A | 06 | ✅ |`analytic::t16_exponent_three_adds_ten_db_at_10_m` |
 | T17 | Propagazione | Muro singolo cartongesso | Un muro 10 cm tra router e punto | −3.0 dB rispetto a T14 | A | 06 | ✅ |`analytic::t17_single_drywall_wall_costs_three_db` |
-| T18 | Propagazione | Immagine speculare | Router e punto davanti a un muro | Punto di riflessione corretto sul segmento | A | 07 | ⬜ | |
-| T19 | Propagazione | Ordine di riflessione | Due pareti parallele | Raggi di ordine 1 e 2 presenti; ordine 3 assente con R = 2 | A | 07 | ⬜ | |
+| T18 | Propagazione | Immagine speculare | Router e punto davanti a un muro | Punto di riflessione corretto sul segmento | A | 07 | ✅ |`reflections::t18_mirror_image_gives_the_reflection_point` |
+| T19 | Propagazione | Ordine di riflessione | Due pareti parallele | Raggi di ordine 1 e 2 presenti; ordine 3 assente con R = 2 | A | 07 | ✅ |`reflections::t19_two_parallel_walls_give_order_1_and_2_but_no_order_3` |
 | T20 | Propagazione | Diffrazione al semipiano | Punto nel confine d'ombra di un'estremità libera | Livello ≈ −6 dB rispetto al libero (±1.5 dB), continuo attraversando il confine | A | 08 | ⬜ | |
 | T21 | Propagazione | Diffrazione multipla | Due spigoli in sequenza | Potenza < caso a una diffrazione e > soglia −110 dBm; presente solo con D ≥ 2 | A | 08 | ⬜ | |
-| T22 | Propagazione | Somma incoerente | Due raggi uguali | +3.0 dB rispetto a un raggio | A | 07 | ⬜ | |
+| T22 | Propagazione | Somma incoerente | Due raggi uguali | +3.0 dB rispetto a un raggio | A | 07 | ✅ |`reflections::t22_two_equal_rays_add_three_db` |
 | T23 | Propagazione | Tetto ai raggi | Scena con molti raggi | Al massimo 64 per cella; sotto −110 dBm scartati | A | 08 | ⬜ | |
 | T24 | Propagazione | Miglior server | Due router sullo stesso piano | Per cella è scelto il massimo e registrato l'indice | A | 06 | ✅ |`analytic::t24_best_server_is_the_strongest_with_its_index`, `t24_tie_goes_to_the_lowest_index` |
 | T25 | Propagazione | Tra piani | Router su piano 0, punto su piano 1 | Perdita = solaio + distanza 3D | A | 06 | ✅ |EC-04 · `analytic::t25_other_floor_adds_slab_loss_and_3d_distance` |
