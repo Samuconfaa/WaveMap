@@ -80,7 +80,7 @@ Valori analitici di riferimento (default: 2.45 GHz / 5.50 GHz, `n = 2`, TX 20 dB
 | T62 | UI | UI non bloccata | Simulare piano grande | Frame < 50 ms, Annulla reattivo | M | 09 | ⬜ | |
 | T63 | UI | Parametri avanzati nascosti | Avvio con default | RF nascosta fino a "Modalità avanzata" | M | 10 | ⬜ | |
 | T64 | i18n | Chiavi IT/EN | Confronto insiemi di chiavi | Stesse chiavi, nessun valore vuoto | A | 12 | ⬜ | |
-| T65 | Portabilità | Smoke test su 3 OS | Build e avvio su Windows/macOS/Linux | Avvio, apertura, simulazione, export | M | 13 | ⬜ | |
+| T65 | Portabilità | Smoke test su 3 OS | Build e avvio su Windows/macOS/Linux | Avvio, apertura, simulazione, export | M | 13 | ⬜ | Parziale it-01: build, clippy, test e avvio finestra OK su macOS (smoke 10 s); Windows/Linux in attesa della prima esecuzione CI |
 | T66 | Regressione | `apartment_2br` | Simulare con default | Valori sulle sonde entro ±0.5 dB dai golden | A | 12 | ⬜ | |
 | T67 | Regressione | `townhouse_2floor` | Simulare con default | Valori sulle sonde entro ±0.5 dB dai golden | A | 12 | ⬜ | |
 | T68 | Router | Posizionamento | Piazzare, spostare, ruotare | Posizione/orientamento aggiornati, annulla funziona | M | 05 | ⬜ | |
