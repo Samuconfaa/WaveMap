@@ -231,9 +231,11 @@ fn t27_result_with_diffraction_does_not_depend_on_the_number_of_threads() {
             Arc::clone(&scene),
             Arc::clone(&req),
             Some(threads),
+            false,
         )
         .wait()
         .expect("result")
+        .result
     };
     let one = run(1);
     let four = run(4);

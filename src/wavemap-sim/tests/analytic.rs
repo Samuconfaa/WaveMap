@@ -284,7 +284,7 @@ fn big_job(grid_m: f64) -> (Arc<Scene>, Arc<SimRequest>) {
 #[test]
 fn t37_progress_is_monotonic_up_to_100_percent() {
     let (scene, req) = big_job(0.05);
-    let mut job = JobHandle::spawn(Arc::new(RayTracing2D), scene, req, Some(2));
+    let mut job = JobHandle::spawn(Arc::new(RayTracing2D), scene, req, Some(2), false);
     let mut last = 0.0f32;
     let result = loop {
         let p = job.control().progress();
@@ -321,7 +321,7 @@ fn t38_cancel_stops_the_job_and_leaves_the_project_untouched() {
     }
     let scene = Arc::new(Scene::compile(fine.floor(f).expect("floor")));
     let req = Arc::new(SimRequest::from_project(&fine, f, Band::Ghz2_4).expect("request"));
-    let job = JobHandle::spawn(Arc::new(RayTracing2D), scene, req, Some(1));
+    let job = JobHandle::spawn(Arc::new(RayTracing2D), scene, req, Some(1), false);
     while job.control().progress() <= 0.0 {
         std::thread::sleep(Duration::from_millis(1));
     }
@@ -342,9 +342,11 @@ fn result_does_not_depend_on_the_number_of_threads() {
             Arc::clone(&scene),
             Arc::clone(&req),
             Some(threads),
+            false,
         )
         .wait()
         .expect("result")
+        .result
     };
     assert_eq!(run(1), run(4));
 }

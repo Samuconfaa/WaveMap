@@ -5,22 +5,60 @@
 //! rayon pool of `n - 1` threads (one core stays free for the UI), each row independent, so
 //! the output does not depend on thread scheduling.
 
-use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU8, AtomicUsize, Ordering};
 use std::sync::mpsc::{Receiver, TryRecvError, channel};
+use std::sync::{Arc, Mutex, PoisonError};
 use std::thread::JoinHandle;
+use std::time::{Duration, Instant};
 
 use rayon::prelude::*;
 
-use crate::model_trait::{FloorResult, NO_ROUTER, PropagationModel, SimError, SimRequest};
+use crate::degrade::{SimOutput, run_budgeted};
+use crate::model_trait::{NO_ROUTER, PropagationModel, SimError, SimRequest};
 use crate::scene::Scene;
 
-/// Shared control block of a running job: cancellation flag and progress counters.
+/// Fraction of the rows after which the time projection is checked (architecture,
+/// "Degradazione controllata").
+pub const CHECK_FRACTION: f64 = 0.1;
+/// Past this fraction of the rows a run is never stopped for the budget: finishing costs less
+/// than starting again.
+pub const LAST_STOP_FRACTION: f64 = 0.5;
+
+/// Time watch of one run: the budget and when the run and its rows started.
+#[derive(Debug, Clone, Copy)]
+struct Watch {
+    budget: Duration,
+    started: Instant,
+    rows_started: Option<Instant>,
+}
+
+/// Projected duration (s) of a run that spent `before_rows_s` before its first row and
+/// `rows_s` on `done` of `total` rows.
+pub fn projected_s(before_rows_s: f64, rows_s: f64, done: usize, total: usize) -> f64 {
+    if done == 0 {
+        return f64::INFINITY;
+    }
+    before_rows_s + rows_s * total as f64 / done as f64
+}
+
+/// True when a run with `done` of `total` rows is in the window where the projection decides
+/// a restart: at least [`CHECK_FRACTION`] done, less than [`LAST_STOP_FRACTION`].
+pub fn in_check_window(done: usize, total: usize) -> bool {
+    let (d, t) = (done as f64, total as f64);
+    total > 0 && d >= (CHECK_FRACTION * t).max(1.0) && d < LAST_STOP_FRACTION * t
+}
+
+/// Shared control block of a running job: cancellation flag, progress counters, the optional
+/// time watch and the quality level in use.
 #[derive(Debug, Default)]
 pub struct JobControl {
     cancelled: AtomicBool,
     done: AtomicUsize,
     total: AtomicUsize,
+    over_budget: AtomicBool,
+    watch: Mutex<Option<Watch>>,
+    level: AtomicU8,
+    restarts: AtomicU8,
 }
 
 impl JobControl {
@@ -43,11 +81,72 @@ impl JobControl {
     pub fn set_total(&self, total: usize) {
         self.done.store(0, Ordering::Relaxed);
         self.total.store(total, Ordering::Relaxed);
+        if let Some(w) = self.lock_watch().as_mut() {
+            w.rows_started = Some(Instant::now());
+        }
     }
 
-    /// Marks one work unit as done.
+    /// Marks one work unit as done and, when a budget is watched, stops the run if its
+    /// projected duration exceeds the budget (see [`in_check_window`]).
     pub fn tick(&self) {
-        self.done.fetch_add(1, Ordering::Relaxed);
+        let done = self.done.fetch_add(1, Ordering::Relaxed) + 1;
+        let total = self.total.load(Ordering::Relaxed);
+        if !in_check_window(done, total) {
+            return;
+        }
+        let Some(w) = *self.lock_watch() else {
+            return;
+        };
+        let Some(rows_started) = w.rows_started else {
+            return;
+        };
+        let before = rows_started.duration_since(w.started).as_secs_f64();
+        let rows = rows_started.elapsed().as_secs_f64();
+        if projected_s(before, rows, done, total) > w.budget.as_secs_f64() {
+            self.over_budget.store(true, Ordering::Relaxed);
+        }
+    }
+
+    /// Starts watching the next run against `budget` (`None` stops watching). Clears a
+    /// previous over-budget stop.
+    pub fn watch_budget(&self, budget: Option<Duration>) {
+        self.over_budget.store(false, Ordering::Relaxed);
+        *self.lock_watch() = budget.map(|budget| Watch {
+            budget,
+            started: Instant::now(),
+            rows_started: None,
+        });
+    }
+
+    /// True when the watched run was stopped because it would exceed its budget.
+    pub fn is_over_budget(&self) -> bool {
+        self.over_budget.load(Ordering::Relaxed)
+    }
+
+    /// True when the run must stop at the next row: cancelled or over budget.
+    pub fn should_stop(&self) -> bool {
+        self.is_cancelled() || self.is_over_budget()
+    }
+
+    /// Records the quality level in use and the number of restarts so far (for the UI).
+    pub fn set_level(&self, level: u8, restarts: u8) {
+        self.level.store(level, Ordering::Relaxed);
+        self.restarts.store(restarts, Ordering::Relaxed);
+    }
+
+    /// Quality level in use (0 = full quality).
+    pub fn level(&self) -> u8 {
+        self.level.load(Ordering::Relaxed)
+    }
+
+    /// Restarts at a lower level so far.
+    pub fn restarts(&self) -> u8 {
+        self.restarts.load(Ordering::Relaxed)
+    }
+
+    fn lock_watch(&self) -> std::sync::MutexGuard<'_, Option<Watch>> {
+        // The watch holds plain data: a panic elsewhere cannot leave it inconsistent.
+        self.watch.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     /// Progress in `[0, 1]`, monotonically non-decreasing while a job runs.
@@ -62,7 +161,8 @@ impl JobControl {
 }
 
 /// Fills a `cols x rows` result grid row by row in parallel. `fill(row, power, best)` writes
-/// one row. Returns `Cancelled` if the control block was cancelled before every row was done.
+/// one row. Returns `Cancelled` if the control block was cancelled before every row was done,
+/// `OverBudget` if the time watch stopped it.
 pub fn fill_rows<F>(
     cols: usize,
     rows: usize,
@@ -81,7 +181,7 @@ where
             .zip(best.par_chunks_mut(cols))
             .enumerate()
             .for_each(|(row, (p, b))| {
-                if ctl.is_cancelled() {
+                if ctl.should_stop() {
                     return;
                 }
                 fill(row, p, b);
@@ -90,6 +190,8 @@ where
     }
     if ctl.is_cancelled() {
         Err(SimError::Cancelled)
+    } else if ctl.is_over_budget() {
+        Err(SimError::OverBudget)
     } else {
         Ok((power, best))
     }
@@ -106,19 +208,22 @@ pub fn default_worker_threads() -> usize {
 /// A simulation running on its own thread.
 pub struct JobHandle {
     control: Arc<JobControl>,
-    receiver: Receiver<Result<FloorResult, SimError>>,
+    receiver: Receiver<Result<SimOutput, SimError>>,
     thread: Option<JoinHandle<()>>,
     finished: bool,
 }
 
 impl JobHandle {
     /// Starts simulating `scene` with `model` on a worker thread backed by a rayon pool of
-    /// `threads` threads (`None` = [`default_worker_threads`]).
+    /// `threads` threads (`None` = [`default_worker_threads`]). With `budgeted` the run keeps
+    /// to the time budget of the settings by lowering the quality level (see
+    /// [`crate::degrade`]); without it the settings are used as they are.
     pub fn spawn(
         model: Arc<dyn PropagationModel>,
         scene: Arc<Scene>,
         request: Arc<SimRequest>,
         threads: Option<usize>,
+        budgeted: bool,
     ) -> Self {
         let control = Arc::new(JobControl::new());
         let (tx, receiver) = channel();
@@ -127,7 +232,7 @@ impl JobHandle {
         let thread = std::thread::Builder::new()
             .name("wavemap-sim".into())
             .spawn(move || {
-                let run = || model.simulate_floor(&scene, &request, &ctl);
+                let run = || run_budgeted(model.as_ref(), &scene, &request, &ctl, budgeted);
                 let result = match rayon::ThreadPoolBuilder::new().num_threads(n).build() {
                     Ok(pool) => pool.install(run),
                     Err(_) => run(),
@@ -156,7 +261,7 @@ impl JobHandle {
 
     /// The result, once the job has ended; `None` while it runs (and after the result was
     /// already taken). A worker that died without a result gives [`SimError::WorkerLost`].
-    pub fn try_result(&mut self) -> Option<Result<FloorResult, SimError>> {
+    pub fn try_result(&mut self) -> Option<Result<SimOutput, SimError>> {
         if self.finished {
             return None;
         }
@@ -174,7 +279,7 @@ impl JobHandle {
     }
 
     /// Blocks until the job ends.
-    pub fn wait(mut self) -> Result<FloorResult, SimError> {
+    pub fn wait(mut self) -> Result<SimOutput, SimError> {
         let r = self.receiver.recv().unwrap_or(Err(SimError::WorkerLost));
         self.finished = true;
         r
@@ -237,5 +342,41 @@ mod tests {
         assert_eq!(r.err(), Some(SimError::Cancelled));
         assert!(t0.elapsed() < Duration::from_secs(1));
         assert!(ctl.progress() < 1.0);
+    }
+
+    #[test]
+    fn projection_scales_the_rows_and_keeps_the_setup_time() {
+        assert!((projected_s(2.0, 1.0, 10, 100) - 12.0).abs() < 1e-12);
+        assert!(projected_s(0.0, 1.0, 0, 100).is_infinite());
+        assert!(!in_check_window(9, 100));
+        assert!(in_check_window(10, 100));
+        assert!(in_check_window(49, 100));
+        assert!(!in_check_window(50, 100));
+        assert!(
+            in_check_window(1, 4),
+            "one row is the first check of a tiny grid"
+        );
+    }
+
+    #[test]
+    fn slow_rows_stop_a_watched_run_with_over_budget() {
+        let ctl = JobControl::new();
+        ctl.watch_budget(Some(Duration::from_millis(50)));
+        // 40 rows x 10 ms on one thread is 400 ms, far over 50 ms: stop near 10%.
+        let pool = rayon::ThreadPoolBuilder::new()
+            .num_threads(1)
+            .build()
+            .expect("pool");
+        let r = pool.install(|| {
+            fill_rows(2, 40, &ctl, |_, _, _| {
+                std::thread::sleep(Duration::from_millis(10))
+            })
+        });
+        assert_eq!(r.err(), Some(SimError::OverBudget));
+        assert!(ctl.progress() < 0.2, "{}", ctl.progress());
+        // Without a watch the same run completes.
+        ctl.watch_budget(None);
+        let r = pool.install(|| fill_rows(2, 4, &ctl, |_, _, _| {}));
+        assert!(r.is_ok());
     }
 }

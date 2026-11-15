@@ -9,6 +9,7 @@ use wavemap_core::error::ValidationError;
 use wavemap_core::model::{AntennaPattern, FloorId, Project, RouterId};
 use wavemap_core::{AttenuationTable, Band, ReflectionTable, SimSettings, SlabTable};
 
+use crate::degrade::ProbeCost;
 use crate::interfloor::{FloorLevel, slab_loss_db};
 use crate::job::JobControl;
 use crate::scene::Scene;
@@ -43,6 +44,11 @@ pub enum SimError {
     /// The worker thread ended without a result (it panicked).
     #[error("simulation worker stopped unexpectedly")]
     WorkerLost,
+    /// The run was stopped because it would exceed its time budget. Budgeted runs restart at
+    /// a lower quality level (see [`crate::degrade`]); the user only sees it if no lower level
+    /// exists.
+    #[error("simulation stopped: over the time budget")]
+    OverBudget,
 }
 
 impl SimError {
@@ -56,6 +62,7 @@ impl SimError {
             SimError::GridTooLarge { .. } => "sim.err.grid_too_large",
             SimError::Invalid(_) => "sim.err.invalid",
             SimError::WorkerLost => "sim.err.worker_lost",
+            SimError::OverBudget => "sim.err.over_budget",
         }
     }
 }
@@ -223,4 +230,9 @@ pub trait PropagationModel: Send + Sync {
     /// `rx` of the target floor, at the receiver height of the settings. Used by tests and by
     /// calibration.
     fn received_power_dbm(&self, scene: &Scene, req: &SimRequest, router: usize, rx: DVec2) -> f64;
+
+    /// Times the work of a simulation of `req` on a sample of cells: the receiver-independent
+    /// preparation, then the best-server power at `points` (evaluated like grid cells, in
+    /// parallel on the current pool). Used to choose the quality level.
+    fn probe_cost(&self, scene: &Scene, req: &SimRequest, points: &[DVec2]) -> ProbeCost;
 }
