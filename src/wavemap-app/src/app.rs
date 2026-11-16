@@ -6,9 +6,11 @@ use std::path::{Path, PathBuf};
 use eframe::egui::{
     self, Align2, Context, Key, KeyboardShortcut, Modifiers, RichText, ViewportCommand,
 };
+use wavemap_core::measurements::{MAX_BYTES, MeasurementError};
 use wavemap_core::router_db::default_user_db_path;
 use wavemap_core::{Band, PersistError, RouterCatalog, load_project, save_project};
 
+use crate::calib::CalibRunner;
 use crate::export::{self, PendingShot, ShotPoll};
 use crate::i18n::t;
 use crate::jobs::{CellInfo, SimRunner, fill};
@@ -17,6 +19,7 @@ use crate::state::{AppState, Selection, UserError};
 use crate::ui::canvas::{self, Editor};
 use crate::ui::colormap::router_color;
 use crate::ui::legend::{Legend, LegendBody};
+use crate::ui::panels::calibration::{self, CalibAction};
 use crate::ui::panels::results::{self, ResultsAction};
 use crate::ui::panels::routers::{self, RoutersUi};
 use crate::ui::panels::settings::{self, SettingsAction};
@@ -42,6 +45,7 @@ pub struct WaveMapApp {
     show_validation: bool,
     routers_ui: RoutersUi,
     sim: SimRunner,
+    calib: CalibRunner,
     band: Band,
     view: ResultView,
     shot: Option<PendingShot>,
@@ -77,6 +81,7 @@ impl Default for WaveMapApp {
             show_validation: true,
             routers_ui: RoutersUi::default(),
             sim: SimRunner::default(),
+            calib: CalibRunner::default(),
             band: Band::Ghz2_4,
             view: ResultView::default(),
             shot: None,
@@ -133,6 +138,7 @@ impl WaveMapApp {
     fn do_new(&mut self) {
         let fresh = AppState::new_empty(&t("project.default_name"), &t("floors.default_ground"));
         self.state.replace_project(fresh.project, None);
+        self.calib.unload();
         self.editor.view.needs_fit = true;
         self.editor.tools.cancel();
     }
@@ -147,6 +153,7 @@ impl WaveMapApp {
         match load_project(&path) {
             Ok(project) => {
                 self.state.replace_project(project, Some(path));
+                self.calib.unload();
                 self.editor.view.needs_fit = true;
                 self.editor.tools.cancel();
             }
@@ -525,6 +532,51 @@ impl WaveMapApp {
         }
     }
 
+    fn calib_action(&mut self, action: CalibAction) {
+        let measurement_error = |e: MeasurementError| UserError {
+            key: e.i18n_key(),
+            detail: e.to_string(),
+        };
+        match action {
+            CalibAction::Import => {
+                let Some(path) = rfd::FileDialog::new()
+                    .add_filter("CSV", &["csv"])
+                    .pick_file()
+                else {
+                    return;
+                };
+                // The size is checked before reading the whole file (E05).
+                let data = match std::fs::metadata(&path) {
+                    Ok(m) if m.len() > MAX_BYTES as u64 => Err(MeasurementError::TooLarge {
+                        bytes: usize::try_from(m.len()).unwrap_or(usize::MAX),
+                    }),
+                    _ => std::fs::read(&path).map_err(|e| MeasurementError::Io(e.to_string())),
+                };
+                let loaded = data.and_then(|d| self.calib.load(&path, d, &self.state.project));
+                if let Err(e) = loaded {
+                    self.state.error = Some(measurement_error(e));
+                }
+            }
+            CalibAction::Remove => self.calib.unload(),
+            CalibAction::Start => {
+                if let Err(e) = self.calib.start(&self.state) {
+                    self.state.error = Some(measurement_error(e));
+                }
+            }
+            CalibAction::Cancel => self.calib.cancel(),
+            CalibAction::Apply => match self.calib.apply(&mut self.state) {
+                Ok(()) => self.notice = Some(t("calib.applied")),
+                Err(e) => {
+                    self.state.error = Some(UserError {
+                        key: "calib.err.apply",
+                        detail: e.to_string(),
+                    })
+                }
+            },
+            CalibAction::Discard => self.calib.discard(),
+        }
+    }
+
     /// Legend of the shown result, or `None` without a result.
     fn legend(&mut self) -> Option<Legend> {
         let project = &self.state.project;
@@ -734,7 +786,13 @@ impl eframe::App for WaveMapApp {
                 detail: e.to_string(),
             });
         }
-        if self.sim.is_running() {
+        if let Some(e) = self.calib.poll() {
+            self.state.error = Some(UserError {
+                key: e.i18n_key(),
+                detail: e.to_string(),
+            });
+        }
+        if self.sim.is_running() || self.calib.is_running() {
             ctx.request_repaint_after(std::time::Duration::from_millis(33));
         }
         self.poll_screenshot(&ctx);
@@ -747,6 +805,7 @@ impl eframe::App for WaveMapApp {
             self.view,
         );
         self.editor.legend = self.legend();
+        self.editor.markers = self.calib.markers(self.state.floor, self.band);
         self.probe = self.editor.pointer_m.and_then(|p| {
             self.sim
                 .result_mut(self.state.floor, self.band)
@@ -793,6 +852,7 @@ impl eframe::App for WaveMapApp {
             });
         let mut results_action = None;
         let mut settings_action = None;
+        let mut calib_action = None;
         egui::Panel::right("results")
             .resizable(true)
             .default_size(290.0)
@@ -810,6 +870,8 @@ impl eframe::App for WaveMapApp {
                         ui.separator();
                         settings_action = settings::show(ui, &mut self.state);
                     }
+                    ui.separator();
+                    calib_action = calibration::show(ui, &self.calib, &self.state.project);
                 });
             });
         if let Some(a) = results_action {
@@ -817,6 +879,9 @@ impl eframe::App for WaveMapApp {
         }
         if let Some(a) = settings_action {
             self.settings_action(a);
+        }
+        if let Some(a) = calib_action {
+            self.calib_action(a);
         }
         egui::CentralPanel::default().show(ui, |ui| {
             canvas::show(ui, &mut self.editor, &mut self.state);

@@ -66,14 +66,14 @@ Valori analitici di riferimento (default: 2.45 GHz / 5.50 GHz, `n = 2`, TX 20 dB
 | T48 | Router DB | Voce con TX zero o mancante | Voce non valida | Scartata con avviso, le altre caricate | A | 03 | ✅ | EC-06 · `t48_t50_invalid_entries_are_discarded_with_a_warning_and_the_rest_loads` |
 | T49 | Router DB | Voce personalizzata | Aggiungere e riavviare | Voce presente | A | 03 | ✅ | `t49_custom_entry_survives_a_restart` |
 | T50 | Router DB | Campi mancanti | Voce senza standard | Rifiutata | A | 03 | ✅ | EC-06 · `t48_t50_*` (voce senza standard → avviso con "standard") |
-| T51 | Calibrazione | CSV valido | 20 righe corrette | Tutte accettate | A | 11 | ⬜ | |
-| T52 | Calibrazione | Riga fuori dalla pianta | Coordinate esterne | Riga rifiutata con numero riga e motivo | A | 11 | ⬜ | EC-05 |
-| T53 | Calibrazione | Piano inesistente / incoerente | `floor` non valido | Riga rifiutata | A | 11 | ⬜ | EC-05 |
-| T54 | Calibrazione | Poche misure | < 10 per banda | Avviso, fit non avviato (o ridotto) | A | 11 | ⬜ | |
-| T55 | Calibrazione | Recupero parametri | Misure sintetiche da parametri noti + rumore 2 dB | Parametri recuperati entro tolleranza (±25%) e RMSE ≤ 3 dB | A | 11 | ⬜ | |
-| T56 | Calibrazione | Report residuo | Dopo il fit | RMSE/MAE/bias per addestramento e validazione | A | 11 | ⬜ | |
-| T57 | Calibrazione | Bande miste | Misure 2.4 e 5 | Fit separato per banda | A | 11 | ⬜ | |
-| T58 | Calibrazione | Vincoli di box | Misure estreme | Parametri entro i limiti | A | 11 | ⬜ | |
+| T51 | Calibrazione | CSV valido | 20 righe corrette | Tutte accettate | A | 11 | ✅ | `t51_valid_csv_is_fully_accepted` (fixture `measurements_valid.csv`, 20 righe, piano per indice e per nome, 10 per banda). Manuale: import di 55 righe → 52 valide |
+| T52 | Calibrazione | Riga fuori dalla pianta | Coordinate esterne | Riga rifiutata con numero riga e motivo | A | 11 | ✅ | EC-05 · `t52_t53_e04_invalid_rows_are_rejected_with_line_and_reason` (fuori dal riquadro, dentro un muro); manuale: righe scartate con numero e motivo nel pannello |
+| T53 | Calibrazione | Piano inesistente / incoerente | `floor` non valido | Riga rifiutata | A | 11 | ✅ | EC-05 · stesso test: indice di piano inesistente e nome sconosciuto |
+| T54 | Calibrazione | Poche misure | < 10 per banda | Avviso, fit non avviato (o ridotto) | A | 11 | ✅ | `t54_too_few_measurements_do_not_start_a_fit` (9 misure a 5 GHz → `TooFew`, 2.4 GHz calibrata); avviso arancione nel pannello |
+| T55 | Calibrazione | Recupero parametri | Misure sintetiche da parametri noti + rumore 2 dB | Parametri recuperati entro tolleranza (±25%) e RMSE ≤ 3 dB | A | 11 | ✅ | `t55_t56_t57_parameters_are_recovered_per_band`: 73 punti per banda, rumore gaussiano 2 dB, esponente e cartongesso entro ±25%, RMSE di validazione 2.6 dB (2.4 GHz) e 1.9 dB (5 GHz) |
+| T56 | Calibrazione | Report residuo | Dopo il fit | RMSE/MAE/bias per addestramento e validazione | A | 11 | ✅ | Stesso test: RMSE, MAE, bias, errore massimo e conteggio per addestramento e validazione, prima e dopo; manuale: tabella nel pannello (5 GHz: 12.0 → 3.1 dB sulle misure di controllo) |
+| T57 | Calibrazione | Bande miste | Misure 2.4 e 5 | Fit separato per banda | A | 11 | ✅ | Stesso test: un fit per banda con esponenti diversi; manuale: due risultati e marcatori per la banda mostrata |
+| T58 | Calibrazione | Vincoli di box | Misure estreme | Parametri entro i limiti | A | 11 | ✅ | `nelder_mead::tests::t58_*` (Rosenbrock, sfera 5D, minimo fuori dal box, nessuna valutazione fuori dal box); `t58_extreme_measurements_keep_parameters_in_the_box` (misure a −109 e −1 dBm) |
 | T59 | Visualizzazione | Palette daltonici | Simulare deuteranopia, protanopia, tritanopia | Luminosità monotona e passi distinguibili | A | 10 | ✅ | `t59_lightness_is_monotonic_and_steps_are_distinct_for_every_deficiency`: L* non decrescente su 256 voci e ΔE76 ≥ 8 tra 8 passi, con visione normale e simulazione Machado 2009 di protanopia, deuteranopia, tritanopia; colori dei router distinti (ΔE ≥ 10) |
 | T60 | Export | PNG | Esportare risultato | PNG valido con heatmap e legenda, dimensioni attese | A/M | 10 | ✅ | Automatico: `t60_simple_png_is_valid_with_map_and_bar` (PNG decodificato, dimensioni = celle × k + barra, estremi della barra = estremi della scala). Manuale: PNG da screenshot 977×807 con mappa e legenda; PNG semplice 1000×800 dell'ufficio 2000 m²; JSON con 32 000 celle e 4 router |
 | T61 | UI | Disclaimer | Aprire Risultati | Disclaimer 5-10 dB visibile | M | 10 | ✅ | Prova manuale: disclaimer 5-10 dB sempre in cima al pannello Risultati, anche senza risultato, e nella legenda (quindi anche nel PNG) |
@@ -94,8 +94,8 @@ Valori analitici di riferimento (default: 2.45 GHz / 5.50 GHz, `n = 2`, TX 20 dB
 | E01 | Piano molto grande (2000 m²) | P | ✅ | Degradazione con avviso (T39): `degrade::e01_large_plan_degrades_with_a_warning` (budget 1 s, automatico); `perf::e01_large_plan_with_the_default_budget` (60 s: L0 con D=2 in 23.6 s, L1 con D=3 su M4); in GUI con budget 1 s: L3 e avviso con i parametri |
 | E02 | Nessun router sul piano scelto | A | ⬜ | EC-14: messaggio chiaro, nessun job |
 | E03 | Router su piano diverso dal bersaglio | A | ⬜ | T25 |
-| E04 | CSV malformato, vuoto, o con numeri non validi | A | ⬜ | EC-11 |
-| E05 | CSV enorme oltre il limite | A | ⬜ | Rifiutato con messaggio |
+| E04 | CSV malformato, vuoto, o con numeri non validi | A | ✅ | EC-11 · `e04_empty_or_headerless_files_are_refused`, `t52_t53_e04_*`, `measurements::tests::whole_file_problems` (non UTF-8, senza intestazione, vuoto); manuale: CSV senza intestazione → dialogo d'errore, misure precedenti conservate |
+| E05 | CSV enorme oltre il limite | A | ✅ | `e05_files_over_the_limits_are_refused` (100 001 righe; 10 MB + 1 byte, anche da file: dimensione controllata prima della lettura) |
 | E06 | Progetto da schema vecchio | A | ✅ | T42 · `t42_e06_*` |
 | E07 | Annullamento durante la simulazione | A | ⬜ | T38 |
 | E08 | Modifica della pianta durante la simulazione | M | ⬜ | Risultati marcati "non aggiornati" |

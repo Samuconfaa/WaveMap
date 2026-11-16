@@ -31,16 +31,17 @@ dipendono solo da `PropagationModel` e dalle tabelle di parametri.
 | `core::persistence` | `save_project`/`load_project`: JSON `schema_version`, DTO congelati (`schema_v1`), catena di migrazioni (`migrate`), scrittura atomica, limite 50 MB, controllo di integrità (`Project::check_integrity`) |
 | `core::router_db` | `RouterCatalog`: DB incorporato (sola lettura, `data/routers.json`) + DB utente nella cartella di configurazione; voci non valide scartate con avviso |
 | `core::preferences` | Preferenze dell'app (lingua, modalità avanzata) nella cartella di configurazione |
-| `core::measurements` | Parsing e validazione del CSV di calibrazione |
+| `core::measurements` | Parsing e validazione del CSV di calibrazione (crate `csv`): errori per riga con numero e motivo, errori sull'intero file (dimensione, righe, UTF-8, intestazione, vuoto) |
 | `sim::scene` | Compila un piano in `Scene`: segmenti con materiale/spessore, aperture, spigoli (wedge), griglia uniforme di accelerazione |
 | `sim::pathloss`, `walls`, `interfloor` | Perdita di propagazione, perdita nei muri (dB/cm × obliquità), perdita per solaio |
 | `sim::reflections`, `diffraction`, `combine` | Metodo delle immagini, UTD, somma incoerente di potenza e tetto ai raggi |
 | `sim::throughput`, `deadzone` | Mapping potenza → Mbps (tabella), maschera zone morte |
 | `sim::job`, `degrade` | `JobControl` (cancellazione, progresso), stima del costo e scala di degradazione |
-| `sim::calibration` | Obiettivo, Nelder-Mead, report residuo |
+| `sim::calibration` | `objective` (problema per banda, parametri identificabili, box, regolarizzazione), `nelder_mead` (simplesso con proiezione sul box), `report` (split 80/20 con SplitMix64 a seme fisso, statistiche), `calibrate` (multi-start, progresso e annullamento su `JobControl`) |
 | `app::state`, `jobs` | `AppState` (progetto, storico a snapshot di profondità 100 con coalescenza per gesto, selezione, flag modificato, cache di stanze e controlli per revisione); thread di lavoro e canali (it-08) |
-| `app::ui::*` | `canvas` (trasformazione mondo↔schermo con Y verso l'alto, griglia, disegno a livelli: piano / overlay router e risultati), `tools` (snap, hit-test, macchina a stati, tutto in metri e testato senza UI), `panels::{plan,validation,routers,results,settings}`, `colormap` (scala sequenziale tipo viridis interpolata in OKLab, colori categoriali Okabe-Ito, test con simulazione di discromatopsie), `legend` (disegnata dentro il canvas, così il ritaglio per il PNG la contiene) |
+| `app::ui::*` | `canvas` (trasformazione mondo↔schermo con Y verso l'alto, griglia, disegno a livelli: piano / overlay router e risultati), `tools` (snap, hit-test, macchina a stati, tutto in metri e testato senza UI), `panels::{plan,validation,routers,results,settings,calibration}`, marcatori delle misure sul canvas, `colormap` (scala sequenziale tipo viridis interpolata in OKLab, colori categoriali Okabe-Ito, test con simulazione di discromatopsie), `legend` (disegnata dentro il canvas, così il ritaglio per il PNG la contiene) |
 | `app::results`, `app::export` | Viste (dBm / Mbps / router), scale e tacche, immagine della griglia, aree delle zone morte; PNG (screenshot egui ritagliato al canvas; PNG semplice calcolato sulla CPU come riserva) e JSON del risultato (`docs/api-notes.md` §5) |
+| `app::calib` | Misure importate, fit su un thread proprio con snapshot del progetto e canale, rilevamento "progetto cambiato" (ignora stanze, soglia e sensibilità), applicazione come un solo passo annullabile (it-11) |
 | `app::i18n` | Tabelle IT/EN in JSON, funzione `t(key)` |
 
 ## Interfaccia del motore (bozza)
@@ -242,6 +243,19 @@ con vincoli di box (proiezione), 5 partenze deterministiche (default + 4 perturb
 Split deterministico 80/20 (mescolamento con seme fisso). Valutazione per punti (`received_power_dbm`) senza simulare la griglia.
 Report: RMSE, MAE, bias, massimo errore assoluto, prima e dopo, su addestramento e validazione.
 
+> **it-11 (implementazione).** Parametri per banda: `n` e i materiali attraversati dalla tratta diretta da almeno un router
+> (anche proiettato da un altro piano) a una misura di addestramento; il solaio non è calibrato. Box: `n ∈ [1.5, 4.0]`,
+> attenuazione `∈ [0.1·θ0, max(5·θ0, 0.5)]` dB/cm (al più 100). Ogni valutazione ricompila solo la richiesta (tabelle) e
+> calcola la potenza del miglior server nei punti con `RayTracing2D::best_power_at`, che prepara immagini e catene di
+> diffrazione una volta per valutazione (la potatura delle catene dipende dall'attenuazione). Le previsioni sono limitate
+> in basso a −110 dBm: un punto irraggiungibile peserebbe centinaia di dB. Partenze: i valori del progetto più 4 perturbazioni
+> uniformi di ±25% della larghezza del box (SplitMix64, seme fisso per banda); 400 valutazioni per partenza; vince la
+> partenza con obiettivo strettamente minore (a parità, la prima). Split: `round(0.2·N)` misure di validazione, almeno 1.
+> Con meno di 10 misure la banda non è calibrata. Tempo misurato: 146 misure su due bande in 0.9 s (release, M4).
+> Applicare scrive esponente e attenuazioni nel progetto (nessun cambio di schema) come un passo di annulla.
+> Ripetere la calibrazione dopo averla applicata riparte dai nuovi valori, e la regolarizzazione tira verso di essi:
+> il pannello avvisa quando le misure di controllo non migliorano.
+
 ### Degradazione controllata
 
 Stima del costo con una sonda su 64 celle campione (reticolo 8×8 di centri cella, stessa pool rayon) e scelta del primo livello con tempo previsto ≤ 80% del budget
@@ -361,6 +375,8 @@ implementazione originale). Nessun codice copyleft.
 | D24 | Risultati per (piano, banda) in memoria; throughput, zone morte e statistiche derivati dal risultato salvato; legenda dentro il canvas | Cambiare soglia, sensibilità o tabella non costa una simulazione; un ritaglio del canvas basta per un PNG con legenda |
 | D25 | Scala dei dBm fissa (−90…−30 dBm), scala dei Mbps da 0 alla prima tacca sopra il massimo | Colori confrontabili tra simulazioni per la potenza; per i Mbps il massimo dipende troppo da standard e larghezza per una scala fissa |
 | D26 | Schema del progetto v2 con `tables.throughput`; il modulo `schema` descrive solo l'ultima versione, le precedenti passano dalle migrazioni JSON | Evita di duplicare tutti i DTO a ogni versione |
+| D27 | Calibrazione applicata alle tabelle esistenti (esponente in `settings`, attenuazioni in `tables.attenuation`), senza sezione `calibration` nel file | Nessun cambio di schema; il report non si salva (si ricalcola dal CSV), la sezione arriverà se servirà con it-12 |
+| D28 | Generatore pseudo-casuale proprio (SplitMix64) per split e partenze | Determinismo garantito e nessuna crate `rand` per due usi |
 
 ## Sicurezza e robustezza
 

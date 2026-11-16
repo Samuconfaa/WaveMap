@@ -114,6 +114,8 @@ pub struct Editor {
     pub legend: Option<crate::ui::legend::Legend>,
     /// Screen rectangle of the canvas in the last frame (for the PNG export crop).
     pub canvas_rect: Option<Rect>,
+    /// Calibration measurements of the shown floor (set by the app each frame).
+    pub markers: Vec<crate::calib::MeasurementMarker>,
 }
 
 impl Default for Editor {
@@ -129,6 +131,7 @@ impl Default for Editor {
             result_layer: None,
             legend: None,
             canvas_rect: None,
+            markers: Vec::new(),
         }
     }
 }
@@ -290,6 +293,7 @@ pub fn show(ui: &mut Ui, ed: &mut Editor, state: &mut AppState) {
     );
     draw_overlay(&painter, rect, ed, state, floor_id, &router_issues);
     draw_tool_preview(&painter, rect, ed, floor, pointer, tol_m);
+    draw_markers(&painter, rect, &ed.view, &ed.markers);
     if let (Some(legend), Some(layer)) = (&ed.legend, &ed.result_layer) {
         crate::ui::legend::paint(&painter, rect, legend, layer.hatch);
     }
@@ -793,6 +797,51 @@ fn draw_plan(
 
 /// Heatmap (faded when stale) and dead-zone hatching. The hatching texture repeats in screen
 /// space, so its lines keep the same spacing at every zoom and join across cells.
+/// Measurement markers: a white disc with a dark outline (readable on every colour of the
+/// heatmap); after a fit, the error of the calibrated model is written next to it, and
+/// validation points are drawn as rings. The number carries the information, not the colour.
+fn draw_markers(
+    painter: &egui::Painter,
+    rect: Rect,
+    view: &View,
+    markers: &[crate::calib::MeasurementMarker],
+) {
+    const R: f32 = 4.5;
+    let dark = Color32::from_rgb(20, 20, 20);
+    for m in markers {
+        let c = view.to_screen(rect, m.position);
+        if !rect.expand(R).contains(c) {
+            continue;
+        }
+        if m.validation {
+            painter.circle_stroke(c, R, Stroke::new(3.0, dark));
+            painter.circle_stroke(c, R, Stroke::new(1.5, Color32::WHITE));
+        } else {
+            painter.circle(c, R, Color32::WHITE, Stroke::new(1.5, dark));
+        }
+        if let Some(e) = m.error_db {
+            let text = format!("{e:+.0}");
+            let pos = c + Vec2::new(R + 2.0, -R - 1.0);
+            for d in [Vec2::new(1.0, 1.0), Vec2::new(-1.0, -1.0)] {
+                painter.text(
+                    pos + d,
+                    Align2::LEFT_BOTTOM,
+                    &text,
+                    FontId::proportional(11.0),
+                    dark,
+                );
+            }
+            painter.text(
+                pos,
+                Align2::LEFT_BOTTOM,
+                &text,
+                FontId::proportional(11.0),
+                Color32::WHITE,
+            );
+        }
+    }
+}
+
 fn draw_result(painter: &egui::Painter, rect: Rect, view: &View, layer: &crate::jobs::ResultLayer) {
     let r = Rect::from_two_pos(
         view.to_screen(rect, layer.origin),

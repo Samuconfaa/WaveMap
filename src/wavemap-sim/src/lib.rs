@@ -8,6 +8,7 @@
 #![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used))]
 
 pub mod antenna;
+pub mod calibration;
 pub mod combine;
 pub mod deadzone;
 pub mod degrade;

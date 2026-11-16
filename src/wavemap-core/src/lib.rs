@@ -8,6 +8,7 @@ pub mod error;
 pub mod fixtures;
 pub mod geometry;
 pub mod materials;
+pub mod measurements;
 pub mod model;
 pub mod persistence;
 pub mod preferences;
@@ -19,6 +20,7 @@ pub mod validation;
 
 pub use error::{CoreError, ValidationError};
 pub use materials::{AttenuationTable, Band, Material, PerBand, ReflectionTable, SlabTable};
+pub use measurements::{Measurement, MeasurementError, MeasurementSet, RowProblem};
 pub use model::{
     AntennaPattern, Floor, FloorId, Opening, OpeningId, OpeningKind, Project, Room, RoomId,
     RouterId, RouterInstance, RouterSpec, Wall, WallId, WifiStandard,
