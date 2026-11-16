@@ -6,7 +6,7 @@
 //! how the stored result is read, so moving them never asks for a new simulation (T36).
 
 use eframe::egui::{self, Color32, ComboBox, RichText, Slider, Ui};
-use wavemap_core::settings::{MAX_GRID_M, MIN_GRID_M};
+use wavemap_core::settings::{MAX_GRID_M, MIN_GRID_M, POWER_LEVEL_RANGE_DBM};
 use wavemap_core::{Band, FloorId};
 
 use crate::i18n::t;
@@ -31,8 +31,20 @@ pub enum ResultsAction {
     ExportJson,
 }
 
-/// Warning colour shared with the status bar.
-pub const WARN: Color32 = Color32::from_rgb(220, 160, 30);
+/// Warning text colour on a dark panel (contrast 8.6:1 on the default dark fill).
+const WARN_ON_DARK: Color32 = Color32::from_rgb(220, 160, 30);
+/// Warning text colour on a light panel (contrast 5.6:1 on the default light fill).
+const WARN_ON_LIGHT: Color32 = Color32::from_rgb(150, 82, 0);
+
+/// Warning text colour for the current theme: amber, readable (WCAG AA, 4.5:1) on both the
+/// dark and the light panel.
+pub fn warn(ui: &Ui) -> Color32 {
+    if ui.visuals().dark_mode {
+        WARN_ON_DARK
+    } else {
+        WARN_ON_LIGHT
+    }
+}
 
 /// Grid sizes offered in the panel (all within the valid range).
 const GRIDS_M: [f64; 6] = [0.05, 0.1, 0.25, 0.5, 0.75, 1.0];
@@ -110,9 +122,12 @@ pub fn show(
         .on_hover_text(t("results.threshold.hint"));
     if ui
         .add(
-            Slider::new(&mut threshold, -100.0..=-40.0)
-                .step_by(1.0)
-                .suffix(" dBm"),
+            Slider::new(
+                &mut threshold,
+                POWER_LEVEL_RANGE_DBM.0..=POWER_LEVEL_RANGE_DBM.1,
+            )
+            .step_by(1.0)
+            .suffix(" dBm"),
         )
         .changed()
     {
@@ -125,9 +140,12 @@ pub fn show(
         .on_hover_text(t("results.sensitivity.hint"));
     if ui
         .add(
-            Slider::new(&mut sensitivity, -110.0..=-40.0)
-                .step_by(1.0)
-                .suffix(" dBm"),
+            Slider::new(
+                &mut sensitivity,
+                POWER_LEVEL_RANGE_DBM.0..=POWER_LEVEL_RANGE_DBM.1,
+            )
+            .step_by(1.0)
+            .suffix(" dBm"),
         )
         .changed()
     {
@@ -163,11 +181,11 @@ pub fn show(
         }
         Some(f) => {
             if f.is_stale() {
-                ui.label(RichText::new(t("sim.stale")).color(WARN));
+                ui.label(RichText::new(t("sim.stale")).color(warn(ui)));
             }
-            let (msg, warn) = quality_message(&f.quality);
-            if warn {
-                ui.label(RichText::new(msg).color(WARN))
+            let (msg, degraded) = quality_message(&f.quality);
+            if degraded {
+                ui.label(RichText::new(msg).color(warn(ui)))
                     .on_hover_text(t("sim.quality.hint"));
             } else {
                 ui.label(msg);
@@ -233,4 +251,46 @@ pub fn show(
         });
     });
     action
+}
+
+#[cfg(test)]
+mod a11y_tests {
+    use super::*;
+
+    /// WCAG 2.x relative luminance of an sRGB colour.
+    fn luminance(c: Color32) -> f64 {
+        let lin = |v: u8| {
+            let v = f64::from(v) / 255.0;
+            if v <= 0.040_45 {
+                v / 12.92
+            } else {
+                ((v + 0.055) / 1.055).powf(2.4)
+            }
+        };
+        0.2126 * lin(c.r()) + 0.7152 * lin(c.g()) + 0.0722 * lin(c.b())
+    }
+
+    fn contrast(a: Color32, b: Color32) -> f64 {
+        let (la, lb) = (luminance(a), luminance(b));
+        (la.max(lb) + 0.05) / (la.min(lb) + 0.05)
+    }
+
+    #[test]
+    fn warning_text_is_readable_on_both_themes() {
+        for (visuals, warn) in [
+            (egui::Visuals::dark(), WARN_ON_DARK),
+            (egui::Visuals::light(), WARN_ON_LIGHT),
+        ] {
+            for bg in [
+                visuals.panel_fill,
+                visuals.window_fill,
+                visuals.extreme_bg_color,
+            ] {
+                let c = contrast(warn, bg);
+                assert!(c >= 4.5, "contrast {c:.2} on {bg:?}");
+            }
+            // Normal text passes too (sanity check of the formula).
+            assert!(contrast(visuals.text_color(), visuals.panel_fill) >= 4.5);
+        }
+    }
 }

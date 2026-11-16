@@ -325,6 +325,10 @@ migrazione ha un test con un file fixture. Formati dettagliati in `docs/api-note
 - Piani non validi: `validate_project` impedisce l'avvio della simulazione (errori) o la segnala (avvisi).
 - Parametri non validi (NaN, negativi, non monotoni): rifiutati in fase di caricamento/modifica con messaggio.
 - Cancellazione e fallimenti: il risultato parziale è scartato; lo stato del progetto non cambia.
+- Simulazione senza router (EC-14): `SimRunner::start` restituisce `NoRouters` senza avviare il job (it-12).
+- Dialogo d'errore: messaggio tradotto; il dettaglio tecnico (testo inglese del tipo d'errore) compare in piccolo solo
+  quando aggiunge informazione (parametro non valido, numero di celle, errore del sistema operativo o del lettore CSV).
+- Ogni messaggio d'errore indica cosa fare (it-12), nominando il pannello quando serve ("parametri avanzati").
 
 ## Dipendenze (giustificazione)
 
@@ -375,8 +379,10 @@ implementazione originale). Nessun codice copyleft.
 | D24 | Risultati per (piano, banda) in memoria; throughput, zone morte e statistiche derivati dal risultato salvato; legenda dentro il canvas | Cambiare soglia, sensibilità o tabella non costa una simulazione; un ritaglio del canvas basta per un PNG con legenda |
 | D25 | Scala dei dBm fissa (−90…−30 dBm), scala dei Mbps da 0 alla prima tacca sopra il massimo | Colori confrontabili tra simulazioni per la potenza; per i Mbps il massimo dipende troppo da standard e larghezza per una scala fissa |
 | D26 | Schema del progetto v2 con `tables.throughput`; il modulo `schema` descrive solo l'ultima versione, le precedenti passano dalle migrazioni JSON | Evita di duplicare tutti i DTO a ogni versione |
-| D27 | Calibrazione applicata alle tabelle esistenti (esponente in `settings`, attenuazioni in `tables.attenuation`), senza sezione `calibration` nel file | Nessun cambio di schema; il report non si salva (si ricalcola dal CSV), la sezione arriverà se servirà con it-12 |
+| D27 | Calibrazione applicata alle tabelle esistenti (esponente in `settings`, attenuazioni in `tables.attenuation`), senza sezione `calibration` nel file | Nessun cambio di schema; il report non si salva (si ricalcola dal CSV), la sezione arriverà se servirà (non servita in it-12) |
 | D28 | Generatore pseudo-casuale proprio (SplitMix64) per split e partenze | Determinismo garantito e nessuna crate `rand` per due usi |
+| D29 | Golden letti dalla griglia completa (`simulate_floor` + `power_at`), non da `best_power_at` | Coprono tutta la catena usata dall'utente, griglia compresa; arrotondati a 0.01 dB perché il file non cambi per differenze di ultimo bit |
+| D30 | Numero di riga del CSV calcolato dall'offset in byte, non da `csv::Position::line` | Il contatore della crate è sbagliato con CRLF e CR (B02) |
 
 ## Sicurezza e robustezza
 
@@ -384,6 +390,15 @@ implementazione originale). Nessun codice copyleft.
 - Limiti di dimensione per JSON e CSV (es. 50 MB / 1 M righe) e controllo dei valori (finiti, in intervallo).
 - Nessun dato sensibile salvato; nessun segreto nel repository.
 - Scrittura atomica dei file per evitare progetti troncati.
+- Regressione (it-12): golden su `apartment_2br` e `townhouse_2floor` (±0.5 dB, `tests/regression.rs`); proptest su
+  round-trip JSON, geometria e parser CSV.
+
+## Accessibilità
+
+- Heatmap con palette viridis (percettivamente uniforme, leggibile dai daltonici); zone morte anche tratteggiate.
+- Testo di avviso: colore che dipende dal tema (ambra su scuro, marrone su chiaro), contrasto ≥ 4.5:1 verificato da test.
+- Gli slider di soglia e sensibilità coprono tutto l'intervallo valido (`POWER_LEVEL_RANGE_DBM`, −110…−40 dBm).
+- Navigazione da tastiera: quella standard di egui (Tab tra i controlli) più le scorciatoie di annulla/ripristino.
 
 ## Prestazioni
 

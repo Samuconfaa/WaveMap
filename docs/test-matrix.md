@@ -79,10 +79,10 @@ Valori analitici di riferimento (default: 2.45 GHz / 5.50 GHz, `n = 2`, TX 20 dB
 | T61 | UI | Disclaimer | Aprire Risultati | Disclaimer 5-10 dB visibile | M | 10 | ✅ | Prova manuale: disclaimer 5-10 dB sempre in cima al pannello Risultati, anche senza risultato, e nella legenda (quindi anche nel PNG) |
 | T62 | UI | UI non bloccata | Simulare piano grande | Frame < 50 ms, Annulla reattivo | M | 09 | ✅ | Prova manuale con `stress_2000m2.wmap.json` (32 000 celle, ~24 s): scroll, hover e coordinate fluidi durante sonda e calcolo; Annulla al 32% immediato. Frame non misurati numericamente |
 | T63 | UI | Parametri avanzati nascosti | Avvio con default | RF nascosta fino a "Modalità avanzata" | M | 10 | ✅ | Prova manuale: all'avvio nessun parametro RF nel pannello; con Vista → Modalità avanzata compare "Parametri avanzati" (esponente, ordini, budget, ricevitore, efficienza, tabella). Cambiare l'esponente marca il risultato come non aggiornato |
-| T64 | i18n | Chiavi IT/EN | Confronto insiemi di chiavi | Stesse chiavi, nessun valore vuoto | A | 12 | ⬜ | |
+| T64 | i18n | Chiavi IT/EN | Confronto insiemi di chiavi | Stesse chiavi, nessun valore vuoto | A | 12 | ✅ | `tables_have_same_keys`, `t64_values_are_filled_and_placeholders_match` (anche segnaposto `{x}` uguali), `t64_calibration_enum_keys_are_translated`, `every_literal_key_in_the_sources_is_translated`; ricerca di stringhe hard-coded: solo unità (dBm, cm) e filtri file |
 | T65 | Portabilità | Smoke test su 3 OS | Build e avvio su Windows/macOS/Linux | Avvio, apertura, simulazione, export | M | 13 | ⬜ | Parziale it-01: build, clippy, test e avvio finestra OK su macOS (smoke 10 s); Windows/Linux in attesa della prima esecuzione CI |
-| T66 | Regressione | `apartment_2br` | Simulare con default | Valori sulle sonde entro ±0.5 dB dai golden | A | 12 | ⬜ | |
-| T67 | Regressione | `townhouse_2floor` | Simulare con default | Valori sulle sonde entro ±0.5 dB dai golden | A | 12 | ⬜ | |
+| T66 | Regressione | `apartment_2br` | Simulare con default | Valori sulle sonde entro ±0.5 dB dai golden | A | 12 | ✅ | `regression::t66_*`: 10 sonde × 2 bande; golden in `tests/fixtures/apartment_2br.golden.json`, rivisti a mano contro spazio libero e perdita dei muri |
+| T67 | Regressione | `townhouse_2floor` | Simulare con default | Valori sulle sonde entro ±0.5 dB dai golden | A | 12 | ✅ | `regression::t67_*`: 5 sonde per piano × 2 piani × 2 bande; piano superiore ≈ −44 dBm a 2.4 GHz (soletta 18 dB) |
 | T68 | Router | Posizionamento | Piazzare, spostare, ruotare | Posizione/orientamento aggiornati, annulla funziona | M | 05 | ✅ parziale | macOS: piazza, proprietà, annulla; drag/maniglia da provare a mano · `t68_router_place_move_rotate_with_undo` |
 | T69 | Editor | Disegno e materiali | Disegnare muro, porta, finestra | Oggetti creati con materiale e spessore | M | 04 | ✅ | Eseguito su macOS pilotando l'app (clic reali, 15 nov 2026): casa 9×4 m con 2 tramezzi, porta e finestra, partizione cambiata in cartongesso; annulla/ripristino da tastiera; salva (dialogo nativo) e riapri identica. Limiti: solo macOS, nessun test di Windows/Linux |
 | T70 | Editor | Rilevamento stanze | Chiudere un ciclo | Stanza rilevata, rinominabile | A | 04 | ✅ | `closing_a_loop_detects_a_room`, `three_room_house_survives_save_and_reload` (3 stanze da cicli chiusi, nome assegnato e salvato). Rinomina dal pannello provata a mano (Salotto, Camera) e ricaricata |
@@ -91,20 +91,24 @@ Valori analitici di riferimento (default: 2.45 GHz / 5.50 GHz, `n = 2`, TX 20 dB
 
 | ID | Caso | Tipo | Esito | Note |
 |---|---|---|---|---|
+| NFR-04 | UI mai bloccata | A | ✅ | `nfr04_start_poll_and_cancel_do_not_block_the_ui`: start, poll e cancel < 50 ms sul piano di 2000 m² |
+| NFR-09 | Determinismo | A | ✅ | `nfr09_reference_plans_do_not_depend_on_the_number_of_threads` (townhouse, tutti i piani e bande, 1 e 3 thread, bit per bit); T27; calibrazione deterministica |
+| P-CSV | Proprietà (proptest): parser CSV | A | ✅ | `core/tests/proptests.rs`: byte casuali e celle casuali senza panic, righe valide accettate invariate (ha trovato B02) |
+| A11Y | Contrasto testo di avviso | A | ✅ | `warning_text_is_readable_on_both_themes` (≥ 4.5:1 su tema scuro e chiaro); heatmap viridis e zone morte tratteggiate già leggibili senza colore |
 | E01 | Piano molto grande (2000 m²) | P | ✅ | Degradazione con avviso (T39): `degrade::e01_large_plan_degrades_with_a_warning` (budget 1 s, automatico); `perf::e01_large_plan_with_the_default_budget` (60 s: L0 con D=2 in 23.6 s, L1 con D=3 su M4); in GUI con budget 1 s: L3 e avviso con i parametri |
-| E02 | Nessun router sul piano scelto | A | ⬜ | EC-14: messaggio chiaro, nessun job |
-| E03 | Router su piano diverso dal bersaglio | A | ⬜ | T25 |
+| E02 | Nessun router sul piano scelto | A | ✅ | EC-14 · `e02_starting_without_routers_reports_the_error_and_starts_no_job`: errore immediato, nessun job (prima il job partiva e falliva). Manuale: dialogo "Aggiungi almeno un router prima di simulare" |
+| E03 | Router su piano diverso dal bersaglio | A | ✅ | T25 (`analytic::t25_*`); golden T67 sul piano superiore |
 | E04 | CSV malformato, vuoto, o con numeri non validi | A | ✅ | EC-11 · `e04_empty_or_headerless_files_are_refused`, `t52_t53_e04_*`, `measurements::tests::whole_file_problems` (non UTF-8, senza intestazione, vuoto); manuale: CSV senza intestazione → dialogo d'errore, misure precedenti conservate |
 | E05 | CSV enorme oltre il limite | A | ✅ | `e05_files_over_the_limits_are_refused` (100 001 righe; 10 MB + 1 byte, anche da file: dimensione controllata prima della lettura) |
 | E06 | Progetto da schema vecchio | A | ✅ | T42 · `t42_e06_*` |
-| E07 | Annullamento durante la simulazione | A | ⬜ | T38 |
-| E08 | Modifica della pianta durante la simulazione | M | ⬜ | Risultati marcati "non aggiornati" |
-| E09 | Router con parametri zero nel DB | A | ⬜ | T48 |
+| E07 | Annullamento durante la simulazione | A | ✅ | T38; `cancelled_job_leaves_project_and_result_unchanged` nell'app |
+| E08 | Modifica della pianta durante la simulazione | A | ✅ | `e08_edit_during_the_run_marks_the_result_stale` (e annulla → di nuovo aggiornato); diventato automatico |
+| E09 | Router con parametri zero nel DB | A | ✅ | T48; `e09_zero_tx_is_refused` nel pannello |
 | E10 | Muro di spessore zero o negativo | A | ✅ | Rifiutato da `Project::add_wall` e segnalato da validazione (`e10_*`) |
-| E11 | Soglia zone morte fuori intervallo | A | ⬜ | Limitata o rifiutata |
+| E11 | Soglia zone morte fuori intervallo | A | ✅ | Rifiutata: `settings::e11_*`, `persistence_cases::e11_*` (−30 e −120 dBm). Lo slider ora copre tutto l'intervallo valido −110…−40 (B01); manuale: slider a −110 dBm |
 | E12 | Griglia più fine di 0.05 m | A | ✅ | Rifiutata (limite memoria/tempo): `degrade::e12_grid_finer_than_5_cm_is_rejected` |
 | E13 | Porta aperta tra due stanze | A | ✅ | Nessuna attenuazione, diffrazione agli stipiti (`diffraction::e13_open_door_does_not_attenuate_and_its_jambs_diffract`) |
-| E14 | Più router quasi alla stessa potenza | A | ⬜ | Scelta deterministica (indice minore) |
+| E14 | Più router quasi alla stessa potenza | A | ✅ | `regression::e14_equal_routers_pick_the_lower_index` (router gemelli, 1 e 4 thread); `combine::best_server` |
 | E15 | Proprietà (proptest): round-trip JSON | A | ✅ | `e15_json_round_trip`; ha trovato l'errore di 1 ULP di `serde_json` (vedi it-03) |
 | E16 | Proprietà (proptest): geometria (distanza, intersezione) | A | ✅ | `geometry::tests::e16_*` (3 proprietà) |
 | E17 | Posizione ricevitore su un muro | A | ✅ | Nessun crash; valore finito (`diffraction::e17_receiver_on_a_wall_or_on_an_edge_gives_finite_values`) |
@@ -114,11 +118,23 @@ Valori analitici di riferimento (default: 2.45 GHz / 5.50 GHz, `n = 2`, TX 20 dB
 
 | ID bug | Descrizione | Gravità | Iterazione | Stato |
 |---|---|---|---|---|
-| — | Nessun bug registrato (sviluppo non iniziato) | — | — | — |
+| B01 | Lo slider della soglia zone morte si fermava a −100 dBm, la validazione accetta fino a −110: un progetto a −105 era mostrato come −100 | Bassa | 12 | Risolto |
+| B02 | CSV di calibrazione con fine riga CRLF (Excel, Windows) o CR: numero di riga delle righe scartate sbagliato di uno (CRLF) o sempre 1 (CR). Trovato dal proptest | Media | 12 | Risolto |
+| B03 | Testo di avviso ambra con contrasto 2:1 sul tema chiaro (WCAG AA chiede 4.5:1) | Media | 12 | Risolto |
+| B04 | Il dialogo d'errore ripeteva in inglese il testo del tipo di errore sotto il messaggio tradotto | Bassa | 12 | Risolto |
+| B05 | Simulazione senza router: il job partiva e falliva subito invece di non partire (EC-14) | Bassa | 12 | Risolto |
 
 Usare ID `B01`, `B02`, … con gravità Alta/Media/Bassa e stato Aperto/Risolto.
 
 ## Esito complessivo
 
-Sviluppo non iniziato: 70 test funzionali e 18 casi limite pianificati, nessuno eseguito. Compilare al termine
-di ogni iterazione e a fine progetto (it-13) con il numero di test passati su totali e i problemi ancora aperti.
+Dopo it-12 (16 nov 2026): **86 test della matrice su 88 passati**, 1 parziale, 1 da eseguire.
+
+- Funzionali: 68 ✅ su 70; T68 ✅ parziale (drag del router e maniglia di rotazione da provare a mano);
+  T65 (smoke su Windows e Linux) resta per it-13.
+- Casi limite: 18 ✅ su 18.
+- Controlli aggiuntivi (NFR-04, NFR-09, proptest CSV, contrasto): tutti ✅.
+- `cargo test --workspace`: 295 test, nessun fallimento. Golden T66/T67 congelati il 16 nov 2026.
+- Bug: 5 trovati in it-12 (B01-B05), tutti risolti; nessun bug di gravità alta aperto.
+- Limite noto: verifiche manuali solo su macOS con tema scuro; il tema chiaro è coperto dal test
+  di contrasto, non provato a vista.

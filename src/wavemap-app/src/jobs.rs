@@ -339,6 +339,10 @@ impl SimRunner {
             .ok_or(SimError::FloorNotFound)?;
         let scene = Arc::new(Scene::compile(floor));
         let request = SimRequest::from_project(&state.project, floor_id, band)?;
+        // E02 / EC-14: nothing to simulate, so no job is started.
+        if request.routers.is_empty() {
+            return Err(SimError::NoRouters);
+        }
         let links = request.links();
         let router_ids = request.routers.iter().map(|r| r.id).collect();
         let job = JobHandle::spawn(Arc::new(RayTracing2D), scene, Arc::new(request), None, true);
@@ -628,20 +632,72 @@ mod tests {
         );
     }
 
+    /// NFR-04: on the 2000 m² plan, starting, polling and cancelling a job return within one
+    /// frame budget (50 ms): the heavy work never runs on the UI thread. Generous limit: the
+    /// start compiles the scene of the floor, which is linear in the walls.
     #[test]
-    fn starting_without_routers_reports_the_error() {
+    fn nfr04_start_poll_and_cancel_do_not_block_the_ui() {
+        let state = AppState::new(wavemap_core::fixtures::office_2000m2());
+        let mut runner = SimRunner::default();
+        let budget = std::time::Duration::from_millis(50);
+        let t0 = std::time::Instant::now();
+        runner.start(&state, Band::Ghz2_4).expect("starts");
+        assert!(t0.elapsed() < budget, "start took {:?}", t0.elapsed());
+        assert!(runner.is_running());
+        for _ in 0..20 {
+            let t = std::time::Instant::now();
+            let _ = runner.poll();
+            let _ = runner.progress();
+            assert!(t.elapsed() < budget, "poll took {:?}", t.elapsed());
+        }
+        let t = std::time::Instant::now();
+        runner.cancel();
+        assert!(t.elapsed() < budget, "cancel took {:?}", t.elapsed());
+        let t0 = std::time::Instant::now();
+        while runner.is_running() {
+            let _ = runner.poll();
+            assert!(t0.elapsed().as_secs() < 5, "cancelled job did not stop");
+            std::thread::sleep(std::time::Duration::from_millis(2));
+        }
+    }
+
+    #[test]
+    fn e02_starting_without_routers_reports_the_error_and_starts_no_job() {
         let mut project = apartment_2br();
         project.routers.clear();
         let state = AppState::new(project);
         let mut runner = SimRunner::default();
-        runner.start(&state, Band::Ghz2_4).expect("request builds");
-        let t0 = std::time::Instant::now();
-        let mut err = None;
-        while runner.is_running() {
-            err = err.or(runner.poll());
-            assert!(t0.elapsed().as_secs() < 5);
-            std::thread::sleep(std::time::Duration::from_millis(2));
-        }
-        assert_eq!(err, Some(SimError::NoRouters));
+        assert_eq!(runner.start(&state, Band::Ghz2_4), Err(SimError::NoRouters));
+        assert!(!runner.is_running());
+        assert!(runner.poll().is_none());
+        assert_eq!(SimError::NoRouters.i18n_key(), "sim.err.no_routers");
+    }
+
+    /// E08: editing the plan while a job runs marks its result stale once it arrives.
+    #[test]
+    fn e08_edit_during_the_run_marks_the_result_stale() {
+        let mut state = AppState::new(apartment_2br());
+        let mut runner = SimRunner::default();
+        runner.start(&state, Band::Ghz2_4).expect("starts");
+        let f = state.floor.expect("floor");
+        state.edit(|p| p.floors[0].walls[0].thickness_cm += 2.0);
+        assert_eq!(state.floor, Some(f));
+        finish(&mut runner);
+        runner.refresh(&state);
+        assert!(
+            runner
+                .result(state.floor, Band::Ghz2_4)
+                .expect("kept")
+                .is_stale()
+        );
+        // Undoing the edit makes the same result current again.
+        assert!(state.undo());
+        runner.refresh(&state);
+        assert!(
+            !runner
+                .result(state.floor, Band::Ghz2_4)
+                .expect("kept")
+                .is_stale()
+        );
     }
 }

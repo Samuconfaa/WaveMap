@@ -66,7 +66,8 @@ In `<cartella di configurazione>/preferences.json`: `{ "schema_version": 1, "lan
 ### 2. CSV di calibrazione
 
 Intestazione obbligatoria: `x,y,floor,dbm,band` (it-11: colonne in qualsiasi ordine, nomi senza distinzione di maiuscole).
-Separatore `,`, punto decimale `.`, codifica UTF-8 (BOM ammesso), fine riga LF o CRLF. Spazi attorno ai valori ignorati,
+Separatore `,`, punto decimale `.`, codifica UTF-8 (BOM ammesso), fine riga LF, CRLF o CR (it-12: il numero di riga
+segnalato è calcolato dall'offset in byte, uguale per tutti e tre). Spazi attorno ai valori ignorati,
 righe vuote saltate.
 
 | Colonna | Tipo | Regole |
@@ -240,6 +241,19 @@ Non applicabile. I formati sono descritti nella sezione "Interfacce dati locali"
 - it-03: il parser float di default di `serde_json` può sbagliare di 1 ULP (E15 ha trovato `-224.52112851929363` → `...365`): attivata la feature `float_roundtrip`.
 - it-03: `serde_json` serializza NaN/∞ come `null` senza errore: il salvataggio controlla l'integrità prima di scrivere.
 - Da annotare qui eventuali altre incompatibilità di formato o migrazioni difficili.
+
+### Golden di regressione (it-12)
+
+`src/wavemap-sim/tests/fixtures/{apartment_2br,townhouse_2floor}.golden.json`: file di test, non letti dall'app.
+
+```json
+{ "plan": "apartment_2br", "tolerance_db": 0.5,
+  "probes": [ { "floor": 0, "band": "2.4", "x": 3.0, "y": 2.0, "dbm": -23.53 } ] }
+```
+
+`floor` è l'indice del piano, `band` è `"2.4"` o `"5"`, `dbm` è la potenza del miglior router nella cella che contiene
+`(x, y)` con le impostazioni di default, arrotondata a 0.01 dB. Si rigenerano solo con `WAVEMAP_BLESS=1` dopo aver
+rivisto le differenze (skill `wavemap-golden`).
 
 ### Dati di prova per sviluppo offline
 

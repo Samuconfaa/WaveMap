@@ -106,6 +106,20 @@ fn save_dialog(name: &str, ext: &str) -> Option<PathBuf> {
     Some(path)
 }
 
+/// Dialog of a simulation error. The technical detail (English, from the error type) is kept
+/// only when it says more than the translated message: which parameter, how many cells.
+fn sim_error(e: &wavemap_sim::SimError) -> UserError {
+    use wavemap_sim::SimError;
+    let detail = match e {
+        SimError::Invalid(_) | SimError::GridTooLarge { .. } => e.to_string(),
+        _ => String::new(),
+    };
+    UserError {
+        key: e.i18n_key(),
+        detail,
+    }
+}
+
 fn export_error(detail: String) -> UserError {
     UserError {
         key: "export.failed",
@@ -397,10 +411,7 @@ impl WaveMapApp {
 
     fn start_simulation(&mut self) {
         if let Err(e) = self.sim.start(&self.state, self.band) {
-            self.state.error = Some(UserError {
-                key: e.i18n_key(),
-                detail: e.to_string(),
-            });
+            self.state.error = Some(sim_error(&e));
         }
     }
 
@@ -533,9 +544,13 @@ impl WaveMapApp {
     }
 
     fn calib_action(&mut self, action: CalibAction) {
+        // Only the OS and CSV reader messages add something to the translated text.
         let measurement_error = |e: MeasurementError| UserError {
             key: e.i18n_key(),
-            detail: e.to_string(),
+            detail: match &e {
+                MeasurementError::Io(d) | MeasurementError::Malformed(d) => d.clone(),
+                _ => String::new(),
+            },
         };
         match action {
             CalibAction::Import => {
@@ -734,7 +749,9 @@ impl WaveMapApp {
                 .anchor(Align2::CENTER_CENTER, [0.0, 0.0])
                 .show(ctx, |ui| {
                     ui.label(RichText::new(t(err.key)).strong());
-                    ui.label(&err.detail);
+                    if !err.detail.is_empty() {
+                        ui.label(RichText::new(&err.detail).small().weak());
+                    }
                     if ui.button(t("dialog.ok")).clicked() {
                         close = true;
                     }
@@ -781,16 +798,10 @@ impl eframe::App for WaveMapApp {
         self.handle_shortcuts(&ctx);
 
         if let Some(e) = self.sim.poll() {
-            self.state.error = Some(UserError {
-                key: e.i18n_key(),
-                detail: e.to_string(),
-            });
+            self.state.error = Some(sim_error(&e));
         }
         if let Some(e) = self.calib.poll() {
-            self.state.error = Some(UserError {
-                key: e.i18n_key(),
-                detail: e.to_string(),
-            });
+            self.state.error = Some(sim_error(&e));
         }
         if self.sim.is_running() || self.calib.is_running() {
             ctx.request_repaint_after(std::time::Duration::from_millis(33));
@@ -893,5 +904,22 @@ impl eframe::App for WaveMapApp {
         }
         self.dialogs(&ctx);
         self.update_title(&ctx);
+    }
+}
+
+#[cfg(test)]
+mod dialog_tests {
+    use super::*;
+    use wavemap_sim::SimError;
+
+    #[test]
+    fn sim_error_detail_only_when_it_adds_something() {
+        assert!(sim_error(&SimError::NoRouters).detail.is_empty());
+        assert_eq!(sim_error(&SimError::NoRouters).key, "sim.err.no_routers");
+        assert!(
+            sim_error(&SimError::GridTooLarge { cells: 9 })
+                .detail
+                .contains('9')
+        );
     }
 }
