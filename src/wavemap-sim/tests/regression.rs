@@ -165,3 +165,80 @@ fn t67_townhouse_2floor_matches_the_golden_values() {
         probe(&townhouse_2floor(), &[TOWNHOUSE_GROUND, TOWNHOUSE_FIRST]),
     );
 }
+
+/// E14: two routers with the same power everywhere (same spot, same spec). The best server is
+/// always the lower index, whatever the number of threads.
+#[test]
+fn e14_equal_routers_pick_the_lower_index() {
+    use std::sync::Arc;
+    use wavemap_core::model::RouterSpec;
+    use wavemap_sim::{JobHandle, NO_ROUTER};
+
+    let mut prj = apartment_2br();
+    let f = prj.floors[0].id;
+    prj.add_router(
+        f,
+        "Twin",
+        DVec2::new(3.0, 4.0),
+        2.0,
+        0.0,
+        RouterSpec::generic(),
+    )
+    .expect("router");
+    let scene = Arc::new(Scene::compile(prj.floor(f).expect("floor")));
+    let req = Arc::new(SimRequest::from_project(&prj, f, Band::Ghz2_4).expect("request"));
+    for threads in [1, 4] {
+        let res = JobHandle::spawn(
+            Arc::new(RayTracing2D),
+            Arc::clone(&scene),
+            Arc::clone(&req),
+            Some(threads),
+            false,
+        )
+        .wait()
+        .expect("result")
+        .result;
+        assert!(
+            res.best_router.iter().all(|&r| r == 0 || r == NO_ROUTER),
+            "threads {threads}"
+        );
+        assert!(res.best_router.contains(&0));
+    }
+}
+
+/// NFR-09: every floor of the two-floor plan, both bands, with 1 and 3 threads: identical bits.
+#[test]
+fn nfr09_reference_plans_do_not_depend_on_the_number_of_threads() {
+    use std::sync::Arc;
+    use wavemap_sim::JobHandle;
+
+    let prj = townhouse_2floor();
+    for floor in &prj.floors {
+        let scene = Arc::new(Scene::compile(floor));
+        for band in Band::ALL {
+            let req = Arc::new(SimRequest::from_project(&prj, floor.id, band).expect("request"));
+            let run = |threads| {
+                JobHandle::spawn(
+                    Arc::new(RayTracing2D),
+                    Arc::clone(&scene),
+                    Arc::clone(&req),
+                    Some(threads),
+                    false,
+                )
+                .wait()
+                .expect("result")
+                .result
+            };
+            let (a, b) = (run(1), run(3));
+            assert!(
+                a.power_dbm
+                    .iter()
+                    .zip(&b.power_dbm)
+                    .all(|(x, y)| x.to_bits() == y.to_bits()),
+                "floor {:?} band {band:?}",
+                floor.id
+            );
+            assert_eq!(a.best_router, b.best_router);
+        }
+    }
+}
