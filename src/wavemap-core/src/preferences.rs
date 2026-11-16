@@ -141,7 +141,7 @@ mod tests {
     }
 
     #[test]
-    fn t72_v1_file_is_migrated_and_keeps_the_language() {
+    fn t74v1_file_is_migrated_and_keeps_the_language() {
         let dir = tmp("v1");
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("p.json");

@@ -282,9 +282,9 @@ mod tests {
         }
     }
 
-    /// T74: the mean speed is labelled as a theoretical maximum in both languages.
+    /// T76: the mean speed is labelled as a theoretical maximum in both languages.
     #[test]
-    fn t74_mean_speed_says_theoretical_maximum() {
+    fn t76mean_speed_says_theoretical_maximum() {
         let tb = tables();
         let it = tb.it.get("results.stats.mbps").cloned().unwrap_or_default();
         let en = tb.en.get("results.stats.mbps").cloned().unwrap_or_default();

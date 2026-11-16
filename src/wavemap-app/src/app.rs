@@ -1027,10 +1027,10 @@ mod dialog_tests {
     use super::*;
     use wavemap_sim::SimError;
 
-    /// T72/T73 (app side): saved preferences are applied at start and saved after a change;
+    /// T74/T75 (app side): saved preferences are applied at start and saved after a change;
     /// a load problem is a status-bar message, not a dialog.
     #[test]
-    fn t72_preferences_are_applied_and_saved() {
+    fn t74preferences_are_applied_and_saved() {
         let dir = std::env::temp_dir().join(format!("wavemap-app-prefs-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let path = dir.join("preferences.json");
@@ -1061,7 +1061,7 @@ mod dialog_tests {
     }
 
     #[test]
-    fn t71_languages_round_trip_through_their_codes() {
+    fn t73languages_round_trip_through_their_codes() {
         for lang in crate::i18n::Lang::ALL {
             assert_eq!(crate::i18n::Lang::from_locale(lang.code()), Some(lang));
         }

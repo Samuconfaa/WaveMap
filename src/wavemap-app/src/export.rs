@@ -314,9 +314,9 @@ mod tests {
         assert_eq!(routers.size, [cols * k, rows * k]);
     }
 
-    /// T70 (automated part): the simple PNG uses the scale chosen on screen.
+    /// T72 (automated part): the simple PNG uses the scale chosen on screen.
     #[test]
-    fn t70_simple_png_follows_the_scale_mode() {
+    fn t72simple_png_follows_the_scale_mode() {
         let state = AppState::new(apartment_2br());
         let mut runner = finished(&state, Band::Ghz2_4);
         let f = runner

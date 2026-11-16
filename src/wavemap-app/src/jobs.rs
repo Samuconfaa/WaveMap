@@ -539,10 +539,10 @@ mod tests {
         }
     }
 
-    /// T69: on the reference apartment at 2.4 GHz the fitted scale spreads the living-room
+    /// T71: on the reference apartment at 2.4 GHz the fitted scale spreads the living-room
     /// values over most of the colours, where the fixed scale used a narrow band of them.
     #[test]
-    fn t69_fitted_scale_spreads_the_living_room_colours() {
+    fn t71fitted_scale_spreads_the_living_room_colours() {
         let state = AppState::new(apartment_2br());
         let mut runner = SimRunner::default();
         runner.start(&state, Band::Ghz2_4).expect("starts");

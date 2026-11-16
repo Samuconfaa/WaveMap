@@ -591,7 +591,7 @@ fn pattern_editor(ui: &mut Ui, state: &mut AppState, id: RouterId, pattern: Ante
 #[cfg(test)]
 mod tests {
     #[test]
-    fn t74_vendor_is_not_repeated_in_the_label() {
+    fn t76vendor_is_not_repeated_in_the_label() {
         assert_eq!(
             entry_label("Generic", "Generic Wi-Fi 6 (802.11ax) 2x2"),
             "Generic Wi-Fi 6 (802.11ax) 2x2"

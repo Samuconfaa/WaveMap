@@ -993,7 +993,7 @@ const ROUTER_R: f32 = 7.0;
 /// Padding of a boxed label (points).
 const LABEL_PAD: f32 = 3.0;
 /// Background of a label drawn over the heatmap: dark enough for white text on every colour of
-/// the scale (contrast checked by `t73_boxed_labels_are_readable_on_every_colour`).
+/// the scale (contrast checked by `t75boxed_labels_are_readable_on_every_colour`).
 const LABEL_BG: Color32 = Color32::from_black_alpha(185);
 
 /// Text on a dark rounded box, for labels drawn over the heatmap. Returns the box.
@@ -1148,10 +1148,10 @@ mod tests {
         Color32::from_rgb(mix(under.r()), mix(under.g()), mix(under.b()))
     }
 
-    /// T73: white text on the label box passes WCAG AA (4.5:1) over every colour of the scale
+    /// T75: white text on the label box passes WCAG AA (4.5:1) over every colour of the scale
     /// and over both theme backgrounds.
     #[test]
-    fn t73_boxed_labels_are_readable_on_every_colour() {
+    fn t75boxed_labels_are_readable_on_every_colour() {
         let mut unders: Vec<Color32> = (0..=20).map(|i| color_at(i as f32 / 20.0)).collect();
         unders.extend([
             Color32::WHITE,
@@ -1165,9 +1165,9 @@ mod tests {
         }
     }
 
-    /// T73: a room label is moved below a router that would cover it.
+    /// T75: a room label is moved below a router that would cover it.
     #[test]
-    fn t73_room_label_moves_off_the_router() {
+    fn t75room_label_moves_off_the_router() {
         let size = Vec2::new(80.0, 30.0);
         let pos = Pos2::new(100.0, 100.0);
         assert_eq!(room_label_pos(pos, size, &[Pos2::new(300.0, 300.0)]), pos);
@@ -1177,9 +1177,9 @@ mod tests {
         assert!(r.min.y > pos.y + ROUTER_R, "{r:?}");
     }
 
-    /// T73: the router name moves away from a room label it would cover.
+    /// T75: the router name moves away from a room label it would cover.
     #[test]
-    fn t73_router_label_avoids_room_labels() {
+    fn t75router_label_avoids_room_labels() {
         let c = Pos2::new(100.0, 100.0);
         let size = Vec2::new(50.0, 16.0);
         // Nothing around: the usual place, right-above.

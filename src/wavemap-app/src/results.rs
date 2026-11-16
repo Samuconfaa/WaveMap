@@ -269,7 +269,7 @@ mod tests {
     }
 
     #[test]
-    fn t69_fitted_scale_covers_the_indoor_cells_with_round_ends() {
+    fn t71fitted_scale_covers_the_indoor_cells_with_round_ends() {
         // Indoor cells from -33.2 to -21.4 dBm; an outdoor cell at -60 and an unserved one.
         let r = grid(
             &[-21.4, -33.2, -27.0, -60.0, -90.0, -25.0],
@@ -290,7 +290,7 @@ mod tests {
     }
 
     #[test]
-    fn t69_fixed_scale_reaches_minus_20_dbm() {
+    fn t71fixed_scale_reaches_minus_20_dbm() {
         let s = power_scale();
         assert_eq!((s.min, s.max, s.step), (-90.0, -20.0, 10.0));
     }

@@ -446,7 +446,7 @@ impl ChainSet {
 #[cfg(test)]
 mod tests {
 
-    /// T75: the edge loss against values computed outside this code. Reference: Kouyoumjian and
+    /// T77: the edge loss against values computed outside this code. Reference: Kouyoumjian and
     /// Pathak (1974), eq. for the soft and hard UTD coefficients of a wedge with `a±` from the
     /// integers `N±`, averaged in power, written from the paper in a separate Python script
     /// with the Fresnel integral evaluated by Simpson's rule (400 000 steps), not by the series
@@ -454,7 +454,7 @@ mod tests {
     /// 2.45 GHz; receiver 0.5 rad inside the shadow, on the shadow boundary (+1e-6 rad) and
     /// 0.5 rad inside the lit region.
     #[test]
-    fn t75_edge_loss_matches_an_independent_evaluation() {
+    fn t77edge_loss_matches_an_independent_evaluation() {
         let k = wavenumber(2.45);
         let phi_in = PI / 4.0;
         let boundary = PI + phi_in;
