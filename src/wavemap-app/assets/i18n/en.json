@@ -184,7 +184,7 @@
   "results.none": "No result for this floor and band: press \"Simulate\".",
   "results.stats.coverage": "Coverage above the threshold",
   "results.stats.median": "Median signal",
-  "results.stats.mbps": "Mean speed",
+  "results.stats.mbps": "Mean speed (theoretical maximum)",
   "results.stats.scope": "Computed over {cells} cells inside the rooms.",
   "results.stats.empty": "No cell to count.",
   "results.export": "Export",

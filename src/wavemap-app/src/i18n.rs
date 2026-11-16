@@ -264,6 +264,16 @@ mod tests {
         }
     }
 
+    /// T74: the mean speed is labelled as a theoretical maximum in both languages.
+    #[test]
+    fn t74_mean_speed_says_theoretical_maximum() {
+        let tb = tables();
+        let it = tb.it.get("results.stats.mbps").cloned().unwrap_or_default();
+        let en = tb.en.get("results.stats.mbps").cloned().unwrap_or_default();
+        assert!(it.contains("massimo teorico"), "{it}");
+        assert!(en.contains("theoretical maximum"), "{en}");
+    }
+
     /// T64: keys produced by the measurement parser and the calibration.
     #[test]
     fn t64_calibration_enum_keys_are_translated() {

@@ -201,7 +201,8 @@ pub fn show(
                             ui.label(t("results.stats.median"));
                             ui.label(s.median_dbm.map_or("-".into(), |v| format!("{v:.0} dBm")));
                             ui.end_row();
-                            ui.label(t("results.stats.mbps"));
+                            ui.label(t("results.stats.mbps"))
+                                .on_hover_text(t("results.throughput_note"));
                             ui.label(s.mean_mbps.map_or("-".into(), |v| format!("{v:.0} Mbps")));
                             ui.end_row();
                         });

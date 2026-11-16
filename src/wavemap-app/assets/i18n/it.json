@@ -184,7 +184,7 @@
   "results.none": "Nessun risultato per questo piano e questa banda: premi \"Simula\".",
   "results.stats.coverage": "Copertura sopra la soglia",
   "results.stats.median": "Segnale mediano",
-  "results.stats.mbps": "Velocità media",
+  "results.stats.mbps": "Velocità media (massimo teorico)",
   "results.stats.scope": "Calcolato su {cells} celle dentro le stanze.",
   "results.stats.empty": "Nessuna cella da contare.",
   "results.export": "Esporta",
