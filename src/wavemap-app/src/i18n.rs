@@ -1,6 +1,6 @@
 //! Minimal i18n: JSON tables embedded in the binary, `t(key)` lookup.
 //!
-//! Default language: system locale if Italian/English, otherwise Italian.
+//! Language: the saved preference, else the system locale if Italian/English, else Italian.
 
 use std::collections::HashMap;
 use std::sync::{OnceLock, RwLock};
@@ -16,6 +16,25 @@ pub enum Lang {
 }
 
 impl Lang {
+    /// Every language, in menu order.
+    pub const ALL: [Self; 2] = [Self::It, Self::En];
+
+    /// Two-letter code saved in the preferences.
+    pub fn code(self) -> &'static str {
+        match self {
+            Self::It => "it",
+            Self::En => "en",
+        }
+    }
+
+    /// Name of the language in itself (never translated, so it can always be found).
+    pub fn native_name(self) -> &'static str {
+        match self {
+            Self::It => "Italiano",
+            Self::En => "English",
+        }
+    }
+
     /// Language from a locale string such as `en_US.UTF-8` or `it-IT`; `None` if unsupported.
     pub fn from_locale(locale: &str) -> Option<Self> {
         let code = locale.trim().get(..2)?.to_ascii_lowercase();
@@ -57,8 +76,7 @@ fn current() -> &'static RwLock<Lang> {
     CURRENT.get_or_init(|| RwLock::new(Lang::detect()))
 }
 
-/// Sets the active language. Wired to the language preference in a later iteration.
-#[allow(dead_code)]
+/// Sets the active language (menu View -> Language, saved preference).
 pub fn set_lang(lang: Lang) {
     if let Ok(mut guard) = current().write() {
         *guard = lang;
