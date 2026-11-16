@@ -282,14 +282,24 @@ pub fn show(ui: &mut Ui, ed: &mut Editor, state: &mut AppState) {
         return;
     };
     let painter = painter.with_clip_rect(rect);
+    let router_points: Vec<Pos2> = state
+        .project
+        .routers
+        .iter()
+        .filter(|r| r.floor == floor_id)
+        .map(|r| ed.view.to_screen(rect, r.position))
+        .collect();
     let room_labels = draw_plan(
         ui,
         &painter,
         rect,
         ed,
-        floor,
-        &rooms_on_floor,
-        state.selection,
+        &PlanInputs {
+            floor,
+            detected: &rooms_on_floor,
+            selection: state.selection,
+            routers: &router_points,
+        },
     );
     draw_overlay(
         &painter,
@@ -638,15 +648,29 @@ fn is_convex(poly: &[DVec2]) -> bool {
         })
 }
 
+/// What the plan drawing needs besides the canvas.
+struct PlanInputs<'a> {
+    floor: &'a Floor,
+    detected: &'a [DetectedRoom],
+    selection: Selection,
+    /// Screen positions of the routers of the floor (room labels keep clear of them).
+    routers: &'a [Pos2],
+}
+
+/// Draws grid, heatmap, rooms, walls and openings. Returns the screen boxes of the room labels.
 fn draw_plan(
     ui: &Ui,
     painter: &egui::Painter,
     rect: Rect,
     ed: &Editor,
-    floor: &Floor,
-    detected: &[DetectedRoom],
-    selection: Selection,
+    input: &PlanInputs,
 ) -> Vec<Rect> {
+    let PlanInputs {
+        floor,
+        detected,
+        selection,
+        routers,
+    } = *input;
     let mut label_rects = Vec::new();
     let view = &ed.view;
     if ed.show_grid {
@@ -699,6 +723,10 @@ fn draw_plan(
         let centroid = polygon_centroid(&room.polygon);
         let pos = view.to_screen(rect, centroid);
         let text = format!("{label}\n{:.1} m²", room.area_m2);
+        let size = painter
+            .layout_no_wrap(text.clone(), FontId::proportional(12.0), Color32::WHITE)
+            .size();
+        let pos = room_label_pos(pos, size, routers);
         if over_result {
             label_rects.push(boxed_label(
                 painter,
@@ -936,8 +964,8 @@ fn draw_overlay(
         let dir = direction(r.rotation_deg);
         let dir_s = Vec2::new(dir.x as f32, -dir.y as f32);
         painter.line_segment([c, c + dir_s * 16.0], Stroke::new(2.5, color));
-        painter.circle_filled(c, 7.0, color);
-        painter.circle_stroke(c, 7.0, Stroke::new(2.0, Color32::WHITE));
+        painter.circle_filled(c, ROUTER_R, color);
+        painter.circle_stroke(c, ROUTER_R, Stroke::new(2.0, Color32::WHITE));
         // The name goes where it covers no room label nor another router name (D5).
         let size = painter
             .layout_no_wrap(r.name.clone(), FontId::proportional(12.0), color)
@@ -960,6 +988,8 @@ fn draw_overlay(
     }
 }
 
+/// Radius of the router symbol (points).
+const ROUTER_R: f32 = 7.0;
 /// Padding of a boxed label (points).
 const LABEL_PAD: f32 = 3.0;
 /// Background of a label drawn over the heatmap: dark enough for white text on every colour of
@@ -987,20 +1017,39 @@ fn boxed_label(
 /// `taken`: right-above (the usual place), above, below, left; the first free one, else the
 /// usual one. Deterministic: same input, same place.
 fn router_label_place(c: Pos2, size: Vec2, taken: &[Rect]) -> (Pos2, Align2) {
-    let gap = 12.0;
-    let candidates = [
-        (c + Vec2::new(10.0, -10.0), Align2::LEFT_BOTTOM),
-        (c + Vec2::new(0.0, -gap), Align2::CENTER_BOTTOM),
-        (c + Vec2::new(0.0, gap), Align2::CENTER_TOP),
-        (c + Vec2::new(-gap, 0.0), Align2::RIGHT_CENTER),
-    ];
-    candidates
-        .into_iter()
-        .find(|(p, a)| {
-            let r = a.anchor_size(*p, size);
-            !taken.iter().any(|t| t.intersects(r))
-        })
-        .unwrap_or(candidates[0])
+    let usual = (c + Vec2::new(10.0, -10.0), Align2::LEFT_BOTTOM);
+    let free = |(p, a): &(Pos2, Align2)| {
+        let r = a.anchor_size(*p, size);
+        !taken.iter().any(|t| t.intersects(r))
+    };
+    if free(&usual) {
+        return usual;
+    }
+    // Then further and further away, every direction at each distance.
+    for gap in [12.0, 24.0, 36.0, 48.0] {
+        let candidates = [
+            (c + Vec2::new(0.0, -gap), Align2::CENTER_BOTTOM),
+            (c + Vec2::new(0.0, gap), Align2::CENTER_TOP),
+            (c + Vec2::new(-gap, 0.0), Align2::RIGHT_CENTER),
+            (c + Vec2::new(gap, 0.0), Align2::LEFT_CENTER),
+        ];
+        if let Some(found) = candidates.into_iter().find(free) {
+            return found;
+        }
+    }
+    usual
+}
+
+/// Centre of a room label at `pos` (screen) that does not sit on a router drawn in `routers`:
+/// moved below the router when the router symbol would cover the text.
+fn room_label_pos(pos: Pos2, size: Vec2, routers: &[Pos2]) -> Pos2 {
+    let r = Align2::CENTER_CENTER
+        .anchor_size(pos, size)
+        .expand(ROUTER_R + 2.0);
+    match routers.iter().find(|c| r.contains(**c)) {
+        Some(c) => Pos2::new(pos.x, c.y + ROUTER_R + 6.0 + size.y / 2.0),
+        None => pos,
+    }
 }
 
 fn ed_accent() -> Color32 {
@@ -1116,6 +1165,18 @@ mod tests {
         }
     }
 
+    /// T73: a room label is moved below a router that would cover it.
+    #[test]
+    fn t73_room_label_moves_off_the_router() {
+        let size = Vec2::new(80.0, 30.0);
+        let pos = Pos2::new(100.0, 100.0);
+        assert_eq!(room_label_pos(pos, size, &[Pos2::new(300.0, 300.0)]), pos);
+        let moved = room_label_pos(pos, size, &[pos]);
+        assert_eq!(moved.x, pos.x);
+        let r = Align2::CENTER_CENTER.anchor_size(moved, size);
+        assert!(r.min.y > pos.y + ROUTER_R, "{r:?}");
+    }
+
     /// T73: the router name moves away from a room label it would cover.
     #[test]
     fn t73_router_label_avoids_room_labels() {
@@ -1129,6 +1190,10 @@ mod tests {
         let (p, a) = router_label_place(c, size, &[room]);
         assert_eq!(a, Align2::CENTER_TOP);
         assert!(!a.anchor_size(p, size).intersects(room));
+        // A two-line room label centred on the router: the name goes further out, clear of it.
+        let centred = Rect::from_center_size(c, Vec2::new(80.0, 30.0));
+        let (p, a) = router_label_place(c, size, &[centred]);
+        assert!(!a.anchor_size(p, size).intersects(centred), "{p:?} {a:?}");
         // Everything taken: the usual place.
         let all = Rect::from_center_size(c, Vec2::splat(400.0));
         assert_eq!(router_label_place(c, size, &[all]).1, Align2::LEFT_BOTTOM);

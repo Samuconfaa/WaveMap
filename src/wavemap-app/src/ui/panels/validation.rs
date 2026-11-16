@@ -33,8 +33,9 @@ pub fn show(ui: &mut Ui, state: &mut AppState) -> Option<Goto> {
     let warnings = issues.len() - errors;
     ui.horizontal(|ui| {
         ui.heading(t("panel.validation"));
+        // "Errors: 1" reads right for any count, "1 errors" does not.
         ui.label(format!(
-            "{errors} {} · {warnings} {}",
+            "{}: {errors} · {}: {warnings}",
             t("validation.errors"),
             t("validation.warnings")
         ));
