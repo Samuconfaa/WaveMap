@@ -223,6 +223,19 @@ fn t45_failed_save_keeps_previous_file() {
     assert!(save_project(&good, &dir.path("missing/dir/p.json")).is_err());
 }
 
+// ---- E11 -------------------------------------------------------------------------------------
+
+#[test]
+fn e11_project_with_threshold_out_of_range_is_rejected() {
+    for v in [-30.0, -120.0] {
+        let mut d = dump();
+        assert!(d["settings"].get("dead_zone_dbm").is_some(), "field name");
+        d["settings"]["dead_zone_dbm"] = json!(v);
+        let err = project_from_json(&d.to_string()).unwrap_err();
+        assert!(matches!(err, PersistError::Invalid(_)), "{v}: {err}");
+    }
+}
+
 // ---- E18 -------------------------------------------------------------------------------------
 
 #[test]

@@ -9,6 +9,9 @@ use crate::materials::PerBand;
 pub const MIN_GRID_M: f64 = 0.05;
 /// Maximum result-grid cell size (coarsest degradation level is 1.0 m).
 pub const MAX_GRID_M: f64 = 1.0;
+/// Valid range of the dead-zone threshold and of the sensitivity (dBm). The UI sliders use it
+/// too, so every valid project value can be shown and edited.
+pub const POWER_LEVEL_RANGE_DBM: (f64, f64) = (-110.0, -40.0);
 
 /// Parameters of a simulation run. All fields have a default and a validated range.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -56,12 +59,13 @@ impl SimSettings {
         check_range("grid_m", self.grid_m, MIN_GRID_M, MAX_GRID_M)?;
         check_range("receiver_height_m", self.receiver_height_m, 0.0, 5.0)?;
         check_range("receiver_gain_dbi", self.receiver_gain_dbi, -10.0, 10.0)?;
-        check_range("sensitivity_dbm", self.sensitivity_dbm, -110.0, -40.0)?;
+        let (lo, hi) = POWER_LEVEL_RANGE_DBM;
+        check_range("sensitivity_dbm", self.sensitivity_dbm, lo, hi)?;
         check_range(
             "dead_zone_threshold_dbm",
             self.dead_zone_threshold_dbm,
-            -110.0,
-            -40.0,
+            lo,
+            hi,
         )?;
         check_range(
             "path_loss_exponent",
@@ -93,6 +97,24 @@ mod tests {
     #[test]
     fn defaults_are_valid() {
         assert!(SimSettings::default().validate().is_ok());
+    }
+
+    #[test]
+    fn e11_dead_zone_threshold_out_of_range_is_rejected() {
+        for v in [-39.0, -111.0, f64::NAN, f64::INFINITY] {
+            let s = SimSettings {
+                dead_zone_threshold_dbm: v,
+                ..SimSettings::default()
+            };
+            assert!(s.validate().is_err(), "{v}");
+        }
+        for v in [POWER_LEVEL_RANGE_DBM.0, POWER_LEVEL_RANGE_DBM.1] {
+            let s = SimSettings {
+                dead_zone_threshold_dbm: v,
+                ..SimSettings::default()
+            };
+            assert!(s.validate().is_ok(), "{v}");
+        }
     }
 
     #[test]

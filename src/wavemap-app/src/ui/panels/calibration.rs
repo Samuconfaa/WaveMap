@@ -10,7 +10,7 @@ use wavemap_sim::calibration::{BandFit, BandOutcome, MIN_MEASUREMENTS, Stats};
 use crate::calib::CalibRunner;
 use crate::i18n::t;
 use crate::jobs::fill;
-use crate::ui::panels::results::WARN;
+use crate::ui::panels::results::warn;
 
 /// Height of a row of the measurement table (points).
 const ROW_H: f32 = 18.0;
@@ -77,13 +77,13 @@ pub fn show(ui: &mut Ui, runner: &CalibRunner, project: &Project) -> Option<Cali
         }
         let vals = [("band", band_name(band)), ("n", n.to_string())];
         if n < MIN_MEASUREMENTS {
-            ui.label(RichText::new(fill(&t("calib.too_few"), &vals)).color(WARN));
+            ui.label(RichText::new(fill(&t("calib.too_few"), &vals)).color(warn(ui)));
         } else {
             ui.label(fill(&t("calib.count_band"), &vals));
         }
     }
     if !set.rejected.is_empty() {
-        CollapsingHeader::new(RichText::new(t("calib.rejected")).color(WARN))
+        CollapsingHeader::new(RichText::new(t("calib.rejected")).color(warn(ui)))
             .id_salt("calib_rejected")
             .show(ui, |ui| {
                 egui::ScrollArea::vertical()
@@ -138,7 +138,7 @@ pub fn show(ui: &mut Ui, runner: &CalibRunner, project: &Project) -> Option<Cali
                         &t("calib.too_few"),
                         &[("band", band_name(*band)), ("n", count.to_string())],
                     ))
-                    .color(WARN),
+                    .color(warn(ui)),
                 );
             }
             BandOutcome::Fitted(fit) => band_report(ui, *band, fit),
@@ -148,7 +148,7 @@ pub fn show(ui: &mut Ui, runner: &CalibRunner, project: &Project) -> Option<Cali
     ui.label(RichText::new(t("calib.markers_note")).small());
     ui.label(RichText::new(t("calib.disclaimer")).small().italics());
     if stale {
-        ui.label(RichText::new(t("calib.stale")).color(WARN));
+        ui.label(RichText::new(t("calib.stale")).color(warn(ui)));
     }
     ui.horizontal_wrapped(|ui| {
         ui.add_enabled_ui(!stale && done.calibration.has_fit(), |ui| {
@@ -180,7 +180,7 @@ fn band_report(ui: &mut Ui, band: Band, fit: &BandFit) {
         &[("before", db(before.rmse_db)), ("after", db(after.rmse_db))],
     ));
     if after.rmse_db >= before.rmse_db {
-        ui.label(RichText::new(t("calib.no_gain")).color(WARN));
+        ui.label(RichText::new(t("calib.no_gain")).color(warn(ui)));
     }
     let row = |ui: &mut Ui, key: &str, hint: &str, f: &dyn Fn(&Stats) -> String| {
         ui.label(t(key)).on_hover_text(t(hint));
