@@ -4,6 +4,13 @@ Tutte le modifiche rilevanti di WaveMap RF. Formato ispirato a
 [Keep a Changelog](https://keepachangelog.com/it-IT/1.1.0/); versioni secondo
 [Semantic Versioning](https://semver.org/lang/it/).
 
+## [Non rilasciato]
+
+### Aggiunto
+- Icona dell'applicazione (pianta con heatmap e router), con angoli arrotondati come le icone di
+  macOS, mostrata nella barra del titolo, nella barra delle applicazioni e nel Dock. File `.icns`
+  per macOS in `src/wavemap-app/assets/icon/`.
+
 ## [0.1.0] - 2026-11-16
 
 Prima versione pubblica. Il modello è un'approssimazione: prima della calibrazione l'errore

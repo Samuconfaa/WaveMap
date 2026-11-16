@@ -95,6 +95,7 @@ Valori analitici di riferimento (default: 2.45 GHz / 5.50 GHz, `n = 2`, TX 20 dB
 | NFR-09 | Determinismo | A | ✅ | `nfr09_reference_plans_do_not_depend_on_the_number_of_threads` (townhouse, tutti i piani e bande, 1 e 3 thread, bit per bit); T27; calibrazione deterministica |
 | P-CSV | Proprietà (proptest): parser CSV | A | ✅ | `core/tests/proptests.rs`: byte casuali e celle casuali senza panic, righe valide accettate invariate (ha trovato B02) |
 | A11Y | Contrasto testo di avviso | A | ✅ | `warning_text_is_readable_on_both_themes` (≥ 4.5:1 su tema scuro e chiaro); heatmap viridis e zone morte tratteggiate già leggibili senza colore |
+| ICON | Icona dell'applicazione | A + M | ✅ parziale | `icon_decodes_with_rounded_transparent_corners` (1024 px, margine e angoli trasparenti, lati dritti); taglie 16-1024 controllate a vista; icona nel Dock non vista (permesso di screenshot non concesso) |
 | E01 | Piano molto grande (2000 m²) | P | ✅ | Degradazione con avviso (T39): `degrade::e01_large_plan_degrades_with_a_warning` (budget 1 s, automatico); `perf::e01_large_plan_with_the_default_budget` (60 s: L0 con D=2 in 23.6 s, L1 con D=3 su M4); in GUI con budget 1 s: L3 e avviso con i parametri |
 | E02 | Nessun router sul piano scelto | A | ✅ | EC-14 · `e02_starting_without_routers_reports_the_error_and_starts_no_job`: errore immediato, nessun job (prima il job partiva e falliva). Manuale: dialogo "Aggiungi almeno un router prima di simulare" |
 | E03 | Router su piano diverso dal bersaglio | A | ✅ | T25 (`analytic::t25_*`); golden T67 sul piano superiore |
