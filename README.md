@@ -24,7 +24,7 @@ potenza ricevuta (dBm), il throughput stimato (Mbps) e le zone morte.
 - Export: heatmap PNG, progetto JSON.
 - Tutto locale: nessuna chiamata di rete.
 
-Stato: **versione 0.1.0**, prima release (13 iterazioni completate, vedi `docs/plan.md` e `CHANGELOG.md`).
+Stato: **versione 0.1.1** (15 iterazioni completate, vedi `docs/plan.md` e `CHANGELOG.md`).
 
 ## Installazione
 
@@ -33,24 +33,24 @@ Scaricare l'archivio del proprio sistema dalla pagina
 
 | Sistema | Archivio |
 |---|---|
-| Windows (x86_64) | `wavemap-rf-0.1.0-x86_64-pc-windows-msvc.zip` |
-| macOS Apple Silicon | `wavemap-rf-0.1.0-aarch64-apple-darwin.tar.gz` |
-| macOS Intel | `wavemap-rf-0.1.0-x86_64-apple-darwin.tar.gz` |
-| Linux (x86_64) | `wavemap-rf-0.1.0-x86_64-unknown-linux-gnu.tar.gz` |
+| Windows (x86_64) | `wavemap-rf-0.1.1-x86_64-pc-windows-msvc.zip` |
+| macOS Apple Silicon | `wavemap-rf-0.1.1-aarch64-apple-darwin.tar.gz` |
+| macOS Intel | `wavemap-rf-0.1.1-x86_64-apple-darwin.tar.gz` |
+| Linux (x86_64) | `wavemap-rf-0.1.1-x86_64-unknown-linux-gnu.tar.gz` |
 
 ```bash
 # Linux
-sha256sum -c wavemap-rf-0.1.0-x86_64-unknown-linux-gnu.tar.gz.sha256
+sha256sum -c wavemap-rf-0.1.1-x86_64-unknown-linux-gnu.tar.gz.sha256
 ```
 
 ```bash
 # macOS
-shasum -a 256 -c wavemap-rf-0.1.0-aarch64-apple-darwin.tar.gz.sha256
+shasum -a 256 -c wavemap-rf-0.1.1-aarch64-apple-darwin.tar.gz.sha256
 ```
 
 ```powershell
 # Windows: confrontare con il contenuto del file .sha256
-Get-FileHash wavemap-rf-0.1.0-x86_64-pc-windows-msvc.zip -Algorithm SHA256
+Get-FileHash wavemap-rf-0.1.1-x86_64-pc-windows-msvc.zip -Algorithm SHA256
 ```
 
 Estrarre l'archivio e avviare `wavemap-rf` (`wavemap-rf.exe` su Windows). Non serve
@@ -79,7 +79,7 @@ Gli eseguibili **non sono firmati**:
   niente immagine di sfondo della pianta.
 - Il throughput deriva da tabelle approssimate e configurabili, non da misure del router.
 - Eseguibili non firmati (vedi sopra); nessun installer nativo.
-- v0.1.0 è stata provata a mano solo su macOS; su Windows e Linux è verificata dai test
+- v0.1.1 è stata provata a mano solo su macOS; su Windows e Linux è verificata dai test
   automatici della CI.
 
 ## Compilare dai sorgenti
