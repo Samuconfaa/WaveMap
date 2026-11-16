@@ -136,6 +136,7 @@ Valori analitici di riferimento (default: 2.45 GHz / 5.50 GHz, `n = 2`, TX 20 dB
 | B08 | Il messaggio dopo "Applica al progetto" citava Ctrl+Z anche su macOS (dove è Cmd+Z) | Bassa | 13 | Risolto |
 | B09 | In inglese il contatore dei controlli diceva "1 errors" | Bassa | 15 | Risolto |
 | B10 | Con il router al centro della stanza il suo nome copriva l'etichetta della stanza anche dopo il primo spostamento (tutte le posizioni vicine occupate) | Bassa | 15 | Risolto |
+| B11 | CI macOS: `t39_a_run_over_budget_restarts_at_the_next_level` falliva a caso (tempo totale 0,35 s su budget 0,3 s, per `sleep` lenti sul runner). Difetto del test, non del codice: margine portato da 3× a circa 4× con budget 1 s e righe da 120 ms | Bassa | 15 | Risolto |
 
 Usare ID `B01`, `B02`, … con gravità Alta/Media/Bassa e stato Aperto/Risolto.
 

@@ -134,10 +134,13 @@ fn single_thread<T: Send>(f: impl FnOnce() -> T + Send) -> T {
 #[test]
 fn t39_a_run_over_budget_restarts_at_the_next_level() {
     let (scene, mut req) = request(&apartment_2br());
-    req.settings.time_budget_s = 0.3;
-    // At D = 2 a row takes 50 ms: 1 s in all, over 0.3 s at the 10% check.
+    req.settings.time_budget_s = 1.0;
+    // At D = 2 a row takes 120 ms: 2.4 s in all, over 1 s at the 10% check (2 rows, ~0.24 s),
+    // so the run restarts at L1, whose rows are fast. The whole run must stay under the budget
+    // with a wide margin: shared CI machines (macOS runners especially) oversleep a lot, and
+    // with a 0.3 s budget the total once reached 0.35 s.
     let model = Sleepy {
-        slow: Duration::from_millis(50),
+        slow: Duration::from_millis(120),
         slow_below_diffraction: 2,
     };
     let ctl = JobControl::new();
