@@ -386,6 +386,7 @@ implementazione originale). Nessun codice copyleft.
 | D31 | Un cambio di progetto (*Apri*, *Nuovo*) azzera i risultati e annulla il job in corso (`SimRunner::reset`) | I risultati sono indicizzati per (piano, banda) e gli id dei piani ripartono da zero: senza reset la heatmap del vecchio progetto si agganciava al nuovo (B06) |
 | D32 | Pannelli laterali al massimo al 35 % della larghezza della finestra; il pannello dei risultati scorre anche in orizzontale | Le tabelle della calibrazione allargavano il pannello fino a coprire la pianta (B07) |
 | D33 | Distribuzione solo tramite archivi su GitHub Releases (`release.yml` su tag `vX.Y.Z`, `scripts/package.sh`), crate con `publish = false` | È un'applicazione, non una libreria; il nome base "wavemap" è affollato (R6). Build con `--locked` e toolchain stable: due build della stessa revisione danno lo stesso binario |
+| D34 | Icona disegnata da codice (`examples/gen_icon.rs`, solo crate `png`), incorporata nell'eseguibile e impostata a runtime con `ViewportBuilder::with_icon` | Riproducibile e senza strumenti grafici esterni. Forma come le icone macOS: corpo di 824 px su 1024 con margine trasparente e ombra; angoli a superellisse (raggio 290 px, esponente 4) raccordati a lati dritti. Il runtime copre barra del titolo, barra delle applicazioni e Dock; restano fuori l'icona del file `.exe` (risorsa Windows) e un bundle `.app` per il Finder, che richiedono passi di build in più |
 
 ## Sicurezza e robustezza
 
