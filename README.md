@@ -4,8 +4,10 @@ Applicazione desktop in Rust per progettare la pianta di una casa o di un uffici
 router Wi-Fi e simulare la copertura con un modello di **ray tracing 2D**. Mostra una heatmap della
 potenza ricevuta (dBm), il throughput stimato (Mbps) e le zone morte.
 
-> **Nome provvisorio.** "WaveMap RF" non ha corrispondenze esatte in una ricerca web, ma la
-> disponibilità su crates.io e GitHub va verificata prima di pubblicare.
+> **Nome.** "WaveMap RF" non ha corrispondenze esatte su GitHub e il nome `wavemap-rf` è
+> libero su crates.io (verifica del 16 nov 2026). Il nome base "wavemap" è però usato da altri
+> progetti (per esempio una libreria di mappatura 3D per robotica): WaveMap RF è distribuito solo
+> tramite le release GitHub e non è pubblicato su crates.io.
 
 > **Accuratezza.** Il modello è un'approssimazione. Prima della calibrazione l'errore atteso è
 > di **5-10 dB** rispetto alle misure reali. Il throughput è una stima basata su tabelle
@@ -22,9 +24,58 @@ potenza ricevuta (dBm), il throughput stimato (Mbps) e le zone morte.
 - Export: heatmap PNG, progetto JSON.
 - Tutto locale: nessuna chiamata di rete.
 
-Stato: it-01, it-02 e it-03 completate (workspace, modello di dominio e validazione, persistenza e database router); it-04 (editor della pianta) completata e fusa; it-05 (router sulla pianta) completata e fusa (trascinamento da provare a mano); it-06 (percorso diretto, muri, piani, job) completata e fusa (vista di debug da provare a mano); it-07 (riflessioni, metodo delle immagini fino a ordine 2) completata e fusa; it-08 (diffrazione UTD, fino a 3 spigoli in sequenza) completata e fusa; it-09 (prestazioni e degradazione controllata con avviso) completata e fusa; it-10 (heatmap, throughput, zone morte, legenda accessibile, export PNG/JSON: primo flusso completo) completata; sviluppo in corso (vedi `docs/plan.md`).
+Stato: **versione 0.1.0**, prima release (13 iterazioni completate, vedi `docs/plan.md` e `CHANGELOG.md`).
 
-## Setup
+## Installazione
+
+Scaricare l'archivio del proprio sistema dalla pagina
+[Releases](https://github.com/Samuconfaa/WaveMap/releases) e verificarne il checksum:
+
+| Sistema | Archivio |
+|---|---|
+| Windows (x86_64) | `wavemap-rf-0.1.0-x86_64-pc-windows-msvc.zip` |
+| macOS Apple Silicon | `wavemap-rf-0.1.0-aarch64-apple-darwin.tar.gz` |
+| macOS Intel | `wavemap-rf-0.1.0-x86_64-apple-darwin.tar.gz` |
+| Linux (x86_64) | `wavemap-rf-0.1.0-x86_64-unknown-linux-gnu.tar.gz` |
+
+```bash
+# Linux
+sha256sum -c wavemap-rf-0.1.0-x86_64-unknown-linux-gnu.tar.gz.sha256
+```
+
+```bash
+# macOS
+shasum -a 256 -c wavemap-rf-0.1.0-aarch64-apple-darwin.tar.gz.sha256
+```
+
+```powershell
+# Windows: confrontare con il contenuto del file .sha256
+Get-FileHash wavemap-rf-0.1.0-x86_64-pc-windows-msvc.zip -Algorithm SHA256
+```
+
+Estrarre l'archivio e avviare `wavemap-rf` (`wavemap-rf.exe` su Windows). Non serve
+installazione: l'archivio contiene l'eseguibile, le licenze, questo file, `CHANGELOG.md` e `docs/`.
+
+Gli eseguibili **non sono firmati**:
+- **macOS**: al primo avvio Gatekeeper blocca il programma. Aprirlo con clic destro → *Apri*,
+  oppure rimuovere la quarantena: `xattr -d com.apple.quarantine wavemap-rf`.
+- **Windows**: SmartScreen può mostrare "Windows ha protetto il PC": *Ulteriori informazioni* →
+  *Esegui comunque*.
+- **Linux**: servono le librerie grafiche di sistema (X11 o Wayland, OpenGL, xkbcommon), presenti
+  in una normale installazione desktop.
+
+## Limiti noti
+
+- L'errore tipico del modello è di 5-10 dB prima della calibrazione: confrontare scenari, non
+  certificare la copertura.
+- Simulazione 2D per piano: niente percorsi misti riflessione + diffrazione, niente banda a 6 GHz,
+  niente immagine di sfondo della pianta.
+- Il throughput deriva da tabelle approssimate e configurabili, non da misure del router.
+- Eseguibili non firmati (vedi sopra); nessun installer nativo.
+- v0.1.0 è stata provata a mano solo su macOS; su Windows e Linux è verificata dai test
+  automatici della CI.
+
+## Compilare dai sorgenti
 
 Requisiti:
 - Rust **stable** (installare con [rustup](https://rustup.rs)), edition 2024.
@@ -33,9 +84,8 @@ Requisiti:
   della propria distribuzione.
 
 ```bash
-git clone <url-repository>
-cd wavemap-rf
-git checkout develop
+git clone https://github.com/Samuconfaa/WaveMap.git
+cd WaveMap
 cargo build --workspace
 ```
 
@@ -75,7 +125,10 @@ Il modello di propagazione è sostituibile: la UI dipende solo dal trait. Dettag
 ProjectRoot/
 ├─ CLAUDE.md              regole per gli agenti AI (strategia Git, commit, qualità)
 ├─ README.md
-├─ Cargo.toml             workspace (creato in it-01)
+├─ CHANGELOG.md           note di rilascio
+├─ Cargo.toml             workspace
+├─ .github/workflows/    CI (ci.yml) e archivi di release (release.yml)
+├─ scripts/package.sh     impacchetta una build di release in dist/
 ├─ docs/
 │  ├─ spec.md             requisiti, user story, edge case, MVP
 │  ├─ plan.md             roadmap iterazioni, milestone, rischi, skill
@@ -92,9 +145,10 @@ ProjectRoot/
 
 ## Flusso di lavoro Git
 
-`main` contiene solo release stabili; si sviluppa su `develop`; ogni iterazione ha un branch
+`main` contiene solo release stabili e taggate (`vX.Y.Z`); si sviluppa su `develop`; ogni iterazione ha un branch
 `it-XX-<slug>` fuso su `develop` con `--no-ff`. Commit nel formato `tipo(scope): descrizione`.
-Regole complete in `CLAUDE.md`.
+Il push di un tag `vX.Y.Z` avvia `release.yml`, che compila gli archivi per i tre sistemi e
+li pubblica nella release GitHub con i checksum. Regole complete in `CLAUDE.md`.
 
 ## Documentazione
 
