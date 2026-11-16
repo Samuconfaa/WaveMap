@@ -162,6 +162,42 @@ pub fn read_measurements(
     parse_measurements(&data, project)
 }
 
+/// 1-based line number of a byte offset, for offsets that only grow. `\r\n`, `\n` and a lone
+/// `\r` each end a line.
+struct LineCounter<'a> {
+    bytes: &'a [u8],
+    pos: usize,
+    line: usize,
+}
+
+impl<'a> LineCounter<'a> {
+    fn new(text: &'a str) -> Self {
+        Self {
+            bytes: text.as_bytes(),
+            pos: 0,
+            line: 1,
+        }
+    }
+
+    fn line_at(&mut self, offset: usize) -> usize {
+        // With CRLF the reader may report the offset of the `\n` that ends the previous line.
+        // A record never starts with a line ending, so skip those first.
+        let mut end = offset.min(self.bytes.len());
+        while matches!(self.bytes.get(end), Some(b'\r' | b'\n')) {
+            end += 1;
+        }
+        while self.pos < end {
+            match self.bytes[self.pos] {
+                b'\n' => self.line += 1,
+                b'\r' if self.bytes.get(self.pos + 1) != Some(&b'\n') => self.line += 1,
+                _ => {}
+            }
+            self.pos += 1;
+        }
+        self.line
+    }
+}
+
 /// Validates the CSV `data` against `project`.
 pub fn parse_measurements(
     data: &[u8],
@@ -185,6 +221,7 @@ pub fn parse_measurements(
     let floors = FloorLookup::new(project);
     let mut set = MeasurementSet::default();
     let mut rows = 0usize;
+    let mut lines = LineCounter::new(text);
     for record in reader.records() {
         let record = record.map_err(|e| MeasurementError::Malformed(e.to_string()))?;
         // Blank lines are skipped by the reader; a lone empty field is not a row either.
@@ -195,8 +232,9 @@ pub fn parse_measurements(
         if rows > MAX_ROWS {
             return Err(MeasurementError::TooManyRows);
         }
+        // The reader's own line count is wrong with CRLF and CR endings: count from the byte.
         let line = record.position().map_or(rows + 1, |p| {
-            usize::try_from(p.line()).unwrap_or(usize::MAX)
+            lines.line_at(usize::try_from(p.byte()).unwrap_or(usize::MAX))
         });
         match parse_row(&record, &cols, header.len(), &floors) {
             Ok((floor, position, dbm, band)) => set.accepted.push(Measurement {
@@ -317,7 +355,7 @@ impl<'a> FloorLookup<'a> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::fixtures::townhouse_2floor;
+    use crate::fixtures::{apartment_2br, townhouse_2floor};
 
     fn parse(text: &str) -> Result<MeasurementSet, MeasurementError> {
         parse_measurements(text.as_bytes(), &townhouse_2floor())
@@ -353,6 +391,25 @@ mod tests {
         let set = parse_measurements(text.as_bytes(), &prj).unwrap();
         assert_eq!(set.accepted.len(), 2);
         assert!(set.accepted.iter().all(|m| m.floor == prj.floors[1].id));
+    }
+
+    #[test]
+    fn line_numbers_do_not_depend_on_the_line_endings() {
+        let prj = apartment_2br();
+        for eol in ["\n", "\r\n", "\r"] {
+            let text = [
+                "x,y,floor,dbm,band",
+                "1,1,0,-50,2.4",
+                "",
+                "1,1,0,-50,7",
+                "2,2,0,-60,5",
+            ]
+            .join(eol);
+            let set = parse_measurements(text.as_bytes(), &prj).expect("valid");
+            let ok: Vec<usize> = set.accepted.iter().map(|m| m.line).collect();
+            let bad: Vec<usize> = set.rejected.iter().map(|r| r.line).collect();
+            assert_eq!((ok, bad), (vec![2, 5], vec![4]), "{eol:?}");
+        }
     }
 
     #[test]
