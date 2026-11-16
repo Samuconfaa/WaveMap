@@ -267,7 +267,7 @@
   "calib.stale": "Il progetto è cambiato dopo la calibrazione: ricalcola prima di applicare.",
   "calib.apply": "Applica al progetto",
   "calib.discard": "Scarta",
-  "calib.applied": "Parametri calibrati applicati al progetto (Ctrl+Z per annullare)",
+  "calib.applied": "Parametri calibrati applicati al progetto (Modifica → Annulla per tornare indietro)",
   "calib.err.apply": "Impossibile applicare i parametri calibrati",
   "calib.err.io": "Impossibile leggere il file delle misure: controlla che esista e di avere i permessi",
   "calib.err.too_large": "File delle misure troppo grande (massimo 10 MB)",
