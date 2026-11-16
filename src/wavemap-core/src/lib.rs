@@ -26,7 +26,7 @@ pub use model::{
     RouterId, RouterInstance, RouterSpec, Wall, WallId, WifiStandard,
 };
 pub use persistence::{PersistError, load_project, save_project};
-pub use preferences::Preferences;
+pub use preferences::{Preferences, Theme};
 pub use router_db::{DbWarning, RouterCatalog, RouterDb, RouterDbError, RouterEntry};
 pub use settings::SimSettings;
 pub use throughput_table::{PerStandard, ThroughputTable, WidthFactors};

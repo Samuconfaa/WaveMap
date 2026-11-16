@@ -34,11 +34,38 @@ impl ResultView {
     }
 }
 
+/// How the power colours are spread.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum ScaleMode {
+    /// Same colours in every run (−90…−20 dBm): results can be compared at a glance.
+    #[default]
+    Fixed,
+    /// Colours spread over the values of this floor: small differences become visible.
+    Fitted,
+}
+
+impl ScaleMode {
+    /// Every mode, in menu order.
+    pub const ALL: [Self; 2] = [Self::Fixed, Self::Fitted];
+
+    /// i18n key of the name.
+    pub fn i18n_key(self) -> &'static str {
+        match self {
+            Self::Fixed => "results.scale.fixed",
+            Self::Fitted => "results.scale.fitted",
+        }
+    }
+}
+
 /// Fixed power scale, so colours mean the same in every run: from the edge of usable signal
-/// to "very strong" (typical Wi-Fi reception range).
+/// to "very strong". The top is −20 dBm because a router in the same room often gives −20 to
+/// −35 dBm: with a lower top the whole room had the same colour (D1, it-15).
 pub const POWER_MIN_DBM: f32 = -90.0;
 /// Top of the power scale.
-pub const POWER_MAX_DBM: f32 = -30.0;
+pub const POWER_MAX_DBM: f32 = -20.0;
+/// Smallest width of the fitted scale (dB): narrower would turn noise-level differences into
+/// strong colour changes.
+pub const FITTED_MIN_SPAN_DB: f32 = 20.0;
 
 /// A linear colour scale.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -71,6 +98,31 @@ pub fn power_scale() -> Scale {
         max: POWER_MAX_DBM,
         step: 10.0,
     }
+}
+
+/// Power scale fitted to the served cells marked in `indoor` (all served cells when none is
+/// indoor): ends rounded outwards to multiples of 5 dB, at least [`FITTED_MIN_SPAN_DB`] wide
+/// (widened downwards), ticks every 5 dB up to a 30 dB span, else every 10 dB. Falls back to
+/// the fixed scale when no cell is served.
+pub fn fitted_power_scale(result: &FloorResult, indoor: &[bool]) -> Scale {
+    let served = |i: usize| result.best_router[i] != NO_ROUTER && result.power_dbm[i].is_finite();
+    let pick = |inside: bool| {
+        (0..result.power_dbm.len())
+            .filter(|&i| served(i) && (!inside || indoor.get(i).copied().unwrap_or(false)))
+            .map(|i| result.power_dbm[i])
+            .fold(None, |acc: Option<(f32, f32)>, v| {
+                Some(acc.map_or((v, v), |(lo, hi)| (lo.min(v), hi.max(v))))
+            })
+    };
+    let Some((lo, hi)) = pick(true).or_else(|| pick(false)) else {
+        return power_scale();
+    };
+    let max = (hi / 5.0).ceil() * 5.0;
+    let min = ((lo / 5.0).floor() * 5.0).min(max - FITTED_MIN_SPAN_DB);
+    let step = if max - min <= 30.0 { 5.0 } else { 10.0 };
+    // Keep whole steps so the last tick sits on `max`.
+    let min = max - ((max - min) / step).ceil() * step;
+    Scale { min, max, step }
 }
 
 /// Smallest "round" value (1, 2 or 5 times a power of ten) not below `v`.
@@ -213,13 +265,40 @@ mod tests {
         let s = throughput_scale(&[3124.0]);
         assert_eq!((s.max, s.step), (4000.0, 1000.0));
         assert_eq!(throughput_scale(&[]).max, 10.0);
-        assert_eq!(power_scale().ticks().len(), 7);
+        assert_eq!(power_scale().ticks().len(), 8);
+    }
+
+    #[test]
+    fn t71fitted_scale_covers_the_indoor_cells_with_round_ends() {
+        // Indoor cells from -33.2 to -21.4 dBm; an outdoor cell at -60 and an unserved one.
+        let r = grid(
+            &[-21.4, -33.2, -27.0, -60.0, -90.0, -25.0],
+            &[0, 0, 0, 0, NO_ROUTER, 0],
+            3,
+        );
+        let indoor = [true, true, true, false, true, true];
+        let s = fitted_power_scale(&r, &indoor);
+        // -33.2 -> -35, -21.4 -> -20; span 15 < 20 -> widened down to -40.
+        assert_eq!((s.min, s.max, s.step), (-40.0, -20.0, 5.0));
+        assert!(s.ticks().iter().all(|t| t % 5.0 == 0.0));
+        // No indoor cell: every served cell counts.
+        let s = fitted_power_scale(&r, &[false; 6]);
+        assert_eq!((s.min, s.max, s.step), (-60.0, -20.0, 10.0));
+        // Nothing served: the fixed scale.
+        let none = grid(&[-50.0; 2], &[NO_ROUTER; 2], 2);
+        assert_eq!(fitted_power_scale(&none, &[true; 2]), power_scale());
+    }
+
+    #[test]
+    fn t71fixed_scale_reaches_minus_20_dbm() {
+        let s = power_scale();
+        assert_eq!((s.min, s.max, s.step), (-90.0, -20.0, 10.0));
     }
 
     #[test]
     fn image_is_flipped_and_unserved_cells_are_black() {
         // Row 0 (bottom): weak, unserved. Row 1 (top): strong, strong.
-        let r = grid(&[-90.0, -50.0, -30.0, -30.0], &[0, NO_ROUTER, 1, 0], 2);
+        let r = grid(&[-90.0, -50.0, -20.0, -20.0], &[0, NO_ROUTER, 1, 0], 2);
         let img = heat_image(&r, ResultView::Power, &[], &power_scale());
         assert_eq!(img.size, [2, 2]);
         assert_eq!(img.pixels[0], color_at(1.0), "top-left is the top row");

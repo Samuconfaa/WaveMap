@@ -282,16 +282,34 @@ pub fn show(ui: &mut Ui, ed: &mut Editor, state: &mut AppState) {
         return;
     };
     let painter = painter.with_clip_rect(rect);
-    draw_plan(
+    let router_points: Vec<Pos2> = state
+        .project
+        .routers
+        .iter()
+        .filter(|r| r.floor == floor_id)
+        .map(|r| ed.view.to_screen(rect, r.position))
+        .collect();
+    let room_labels = draw_plan(
         ui,
         &painter,
         rect,
         ed,
-        floor,
-        &rooms_on_floor,
-        state.selection,
+        &PlanInputs {
+            floor,
+            detected: &rooms_on_floor,
+            selection: state.selection,
+            routers: &router_points,
+        },
     );
-    draw_overlay(&painter, rect, ed, state, floor_id, &router_issues);
+    draw_overlay(
+        &painter,
+        rect,
+        ed,
+        state,
+        floor_id,
+        &router_issues,
+        &room_labels,
+    );
     draw_tool_preview(&painter, rect, ed, floor, pointer, tol_m);
     draw_markers(&painter, rect, &ed.view, &ed.markers);
     if let (Some(legend), Some(layer)) = (&ed.legend, &ed.result_layer) {
@@ -630,15 +648,30 @@ fn is_convex(poly: &[DVec2]) -> bool {
         })
 }
 
+/// What the plan drawing needs besides the canvas.
+struct PlanInputs<'a> {
+    floor: &'a Floor,
+    detected: &'a [DetectedRoom],
+    selection: Selection,
+    /// Screen positions of the routers of the floor (room labels keep clear of them).
+    routers: &'a [Pos2],
+}
+
+/// Draws grid, heatmap, rooms, walls and openings. Returns the screen boxes of the room labels.
 fn draw_plan(
     ui: &Ui,
     painter: &egui::Painter,
     rect: Rect,
     ed: &Editor,
-    floor: &Floor,
-    detected: &[DetectedRoom],
-    selection: Selection,
-) {
+    input: &PlanInputs,
+) -> Vec<Rect> {
+    let PlanInputs {
+        floor,
+        detected,
+        selection,
+        routers,
+    } = *input;
+    let mut label_rects = Vec::new();
     let view = &ed.view;
     if ed.show_grid {
         draw_grid(ui, painter, rect, view);
@@ -690,32 +723,28 @@ fn draw_plan(
         let centroid = polygon_centroid(&room.polygon);
         let pos = view.to_screen(rect, centroid);
         let text = format!("{label}\n{:.1} m²", room.area_m2);
-        let color = if over_result {
-            for d in [
-                Vec2::new(1.0, 1.0),
-                Vec2::new(-1.0, -1.0),
-                Vec2::new(1.0, -1.0),
-                Vec2::new(-1.0, 1.0),
-            ] {
-                painter.text(
-                    pos + d,
-                    Align2::CENTER_CENTER,
-                    &text,
-                    FontId::proportional(12.0),
-                    Color32::from_black_alpha(200),
-                );
-            }
-            Color32::WHITE
+        let size = painter
+            .layout_no_wrap(text.clone(), FontId::proportional(12.0), Color32::WHITE)
+            .size();
+        let pos = room_label_pos(pos, size, routers);
+        if over_result {
+            label_rects.push(boxed_label(
+                painter,
+                pos,
+                Align2::CENTER_CENTER,
+                text,
+                12.0,
+                Color32::WHITE,
+            ));
         } else {
-            ui.visuals().text_color().gamma_multiply(0.7)
-        };
-        painter.text(
-            pos,
-            Align2::CENTER_CENTER,
-            text,
-            FontId::proportional(12.0),
-            color,
-        );
+            label_rects.push(painter.text(
+                pos,
+                Align2::CENTER_CENTER,
+                text,
+                FontId::proportional(12.0),
+                ui.visuals().text_color().gamma_multiply(0.7),
+            ));
+        }
     }
 
     // Walls.
@@ -793,6 +822,7 @@ fn draw_plan(
             }
         }
     }
+    label_rects
 }
 
 /// Heatmap (faded when stale) and dead-zone hatching. The hatching texture repeats in screen
@@ -897,8 +927,11 @@ fn draw_overlay(
     state: &AppState,
     floor_id: FloorId,
     issues: &[(RouterId, Severity)],
+    room_labels: &[Rect],
 ) {
     let view = ed.view;
+    let over_result = ed.result_layer.is_some();
+    let mut taken: Vec<Rect> = room_labels.to_vec();
     for r in state.project.routers.iter().filter(|r| r.floor == floor_id) {
         let c = view.to_screen(rect, r.position);
         let color = match issues
@@ -931,15 +964,20 @@ fn draw_overlay(
         let dir = direction(r.rotation_deg);
         let dir_s = Vec2::new(dir.x as f32, -dir.y as f32);
         painter.line_segment([c, c + dir_s * 16.0], Stroke::new(2.5, color));
-        painter.circle_filled(c, 7.0, color);
-        painter.circle_stroke(c, 7.0, Stroke::new(2.0, Color32::WHITE));
-        painter.text(
-            c + Vec2::new(10.0, -10.0),
-            Align2::LEFT_BOTTOM,
-            &r.name,
-            FontId::proportional(12.0),
-            color,
-        );
+        painter.circle_filled(c, ROUTER_R, color);
+        painter.circle_stroke(c, ROUTER_R, Stroke::new(2.0, Color32::WHITE));
+        // The name goes where it covers no room label nor another router name (D5).
+        let size = painter
+            .layout_no_wrap(r.name.clone(), FontId::proportional(12.0), color)
+            .size()
+            + Vec2::splat(2.0 * LABEL_PAD);
+        let (anchor, align) = router_label_place(c, size, &taken);
+        let drawn = if over_result {
+            boxed_label(painter, anchor, align, r.name.clone(), 12.0, Color32::WHITE)
+        } else {
+            painter.text(anchor, align, &r.name, FontId::proportional(12.0), color)
+        };
+        taken.push(drawn.expand(LABEL_PAD));
         if state.selection == Selection::Router(r.id) {
             painter.circle_stroke(c, 11.0, Stroke::new(1.5, ed_accent()));
             let h = c + dir_s * ROTATE_HANDLE_PX as f32;
@@ -947,6 +985,70 @@ fn draw_overlay(
             painter.circle_filled(h, 5.0, Color32::WHITE);
             painter.circle_stroke(h, 5.0, Stroke::new(1.5, ed_accent()));
         }
+    }
+}
+
+/// Radius of the router symbol (points).
+const ROUTER_R: f32 = 7.0;
+/// Padding of a boxed label (points).
+const LABEL_PAD: f32 = 3.0;
+/// Background of a label drawn over the heatmap: dark enough for white text on every colour of
+/// the scale (contrast checked by `t75boxed_labels_are_readable_on_every_colour`).
+const LABEL_BG: Color32 = Color32::from_black_alpha(185);
+
+/// Text on a dark rounded box, for labels drawn over the heatmap. Returns the box.
+fn boxed_label(
+    painter: &egui::Painter,
+    pos: Pos2,
+    align: Align2,
+    text: String,
+    size: f32,
+    color: Color32,
+) -> Rect {
+    let galley = painter.layout_no_wrap(text, FontId::proportional(size), color);
+    let text_rect = align.anchor_size(pos, galley.size());
+    let bg = text_rect.expand(LABEL_PAD);
+    painter.rect_filled(bg, 4.0, LABEL_BG);
+    painter.galley(text_rect.min, galley, color);
+    bg
+}
+
+/// Where to write the name of a router drawn at `c` so that a label of `size` covers none of
+/// `taken`: right-above (the usual place), above, below, left; the first free one, else the
+/// usual one. Deterministic: same input, same place.
+fn router_label_place(c: Pos2, size: Vec2, taken: &[Rect]) -> (Pos2, Align2) {
+    let usual = (c + Vec2::new(10.0, -10.0), Align2::LEFT_BOTTOM);
+    let free = |(p, a): &(Pos2, Align2)| {
+        let r = a.anchor_size(*p, size);
+        !taken.iter().any(|t| t.intersects(r))
+    };
+    if free(&usual) {
+        return usual;
+    }
+    // Then further and further away, every direction at each distance.
+    for gap in [12.0, 24.0, 36.0, 48.0] {
+        let candidates = [
+            (c + Vec2::new(0.0, -gap), Align2::CENTER_BOTTOM),
+            (c + Vec2::new(0.0, gap), Align2::CENTER_TOP),
+            (c + Vec2::new(-gap, 0.0), Align2::RIGHT_CENTER),
+            (c + Vec2::new(gap, 0.0), Align2::LEFT_CENTER),
+        ];
+        if let Some(found) = candidates.into_iter().find(free) {
+            return found;
+        }
+    }
+    usual
+}
+
+/// Centre of a room label at `pos` (screen) that does not sit on a router drawn in `routers`:
+/// moved below the router when the router symbol would cover the text.
+fn room_label_pos(pos: Pos2, size: Vec2, routers: &[Pos2]) -> Pos2 {
+    let r = Align2::CENTER_CENTER
+        .anchor_size(pos, size)
+        .expand(ROUTER_R + 2.0);
+    match routers.iter().find(|c| r.contains(**c)) {
+        Some(c) => Pos2::new(pos.x, c.y + ROUTER_R + 6.0 + size.y / 2.0),
+        None => pos,
     }
 }
 
@@ -1025,6 +1127,78 @@ fn draw_tool_preview(
 
 #[cfg(test)]
 mod tests {
+    use crate::ui::colormap::color_at;
+
+    fn luminance(c: Color32) -> f64 {
+        let lin = |v: u8| {
+            let v = f64::from(v) / 255.0;
+            if v <= 0.040_45 {
+                v / 12.92
+            } else {
+                ((v + 0.055) / 1.055).powf(2.4)
+            }
+        };
+        0.2126 * lin(c.r()) + 0.7152 * lin(c.g()) + 0.0722 * lin(c.b())
+    }
+
+    /// `LABEL_BG` composited over an opaque `under`.
+    fn over(under: Color32) -> Color32 {
+        let a = f32::from(LABEL_BG.a()) / 255.0;
+        let mix = |u: u8| (f32::from(u) * (1.0 - a)).round() as u8;
+        Color32::from_rgb(mix(under.r()), mix(under.g()), mix(under.b()))
+    }
+
+    /// T75: white text on the label box passes WCAG AA (4.5:1) over every colour of the scale
+    /// and over both theme backgrounds.
+    #[test]
+    fn t75boxed_labels_are_readable_on_every_colour() {
+        let mut unders: Vec<Color32> = (0..=20).map(|i| color_at(i as f32 / 20.0)).collect();
+        unders.extend([
+            Color32::WHITE,
+            Color32::BLACK,
+            Color32::from_rgb(248, 248, 248),
+        ]);
+        for u in unders {
+            let bg = luminance(over(u));
+            let ratio = (luminance(Color32::WHITE) + 0.05) / (bg + 0.05);
+            assert!(ratio >= 4.5, "contrast {ratio:.2} over {u:?}");
+        }
+    }
+
+    /// T75: a room label is moved below a router that would cover it.
+    #[test]
+    fn t75room_label_moves_off_the_router() {
+        let size = Vec2::new(80.0, 30.0);
+        let pos = Pos2::new(100.0, 100.0);
+        assert_eq!(room_label_pos(pos, size, &[Pos2::new(300.0, 300.0)]), pos);
+        let moved = room_label_pos(pos, size, &[pos]);
+        assert_eq!(moved.x, pos.x);
+        let r = Align2::CENTER_CENTER.anchor_size(moved, size);
+        assert!(r.min.y > pos.y + ROUTER_R, "{r:?}");
+    }
+
+    /// T75: the router name moves away from a room label it would cover.
+    #[test]
+    fn t75router_label_avoids_room_labels() {
+        let c = Pos2::new(100.0, 100.0);
+        let size = Vec2::new(50.0, 16.0);
+        // Nothing around: the usual place, right-above.
+        let (p, a) = router_label_place(c, size, &[]);
+        assert_eq!((p, a), (c + Vec2::new(10.0, -10.0), Align2::LEFT_BOTTOM));
+        // A room label right-above and above: the name goes below.
+        let room = Rect::from_min_max(Pos2::new(60.0, 60.0), Pos2::new(180.0, 95.0));
+        let (p, a) = router_label_place(c, size, &[room]);
+        assert_eq!(a, Align2::CENTER_TOP);
+        assert!(!a.anchor_size(p, size).intersects(room));
+        // A two-line room label centred on the router: the name goes further out, clear of it.
+        let centred = Rect::from_center_size(c, Vec2::new(80.0, 30.0));
+        let (p, a) = router_label_place(c, size, &[centred]);
+        assert!(!a.anchor_size(p, size).intersects(centred), "{p:?} {a:?}");
+        // Everything taken: the usual place.
+        let all = Rect::from_center_size(c, Vec2::splat(400.0));
+        assert_eq!(router_label_place(c, size, &[all]).1, Align2::LEFT_BOTTOM);
+    }
+
     use super::*;
 
     fn rect() -> Rect {

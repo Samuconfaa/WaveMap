@@ -11,7 +11,7 @@ use wavemap_core::{Band, FloorId};
 
 use crate::i18n::t;
 use crate::jobs::{SimRunner, fill, quality_message};
-use crate::results::ResultView;
+use crate::results::{ResultView, ScaleMode};
 use crate::state::{AppState, Selection};
 
 /// Coalescing keys of the settings edited here (distinct from the per-entity keys).
@@ -56,6 +56,7 @@ pub fn show(
     sim: &mut SimRunner,
     band: &mut Band,
     view: &mut ResultView,
+    scale_mode: &mut ScaleMode,
 ) -> Option<ResultsAction> {
     let mut action = None;
     ui.heading(t("results.title"));
@@ -112,6 +113,15 @@ pub fn show(
     }
     if *view == ResultView::Throughput {
         ui.label(RichText::new(t("results.throughput_note")).small());
+    }
+    if *view == ResultView::Power {
+        ui.horizontal(|ui| {
+            ui.label(t("results.scale"))
+                .on_hover_text(t("results.scale.hint"));
+            for m in ScaleMode::ALL {
+                ui.selectable_value(scale_mode, m, t(m.i18n_key()));
+            }
+        });
     }
     ui.separator();
 
@@ -201,7 +211,8 @@ pub fn show(
                             ui.label(t("results.stats.median"));
                             ui.label(s.median_dbm.map_or("-".into(), |v| format!("{v:.0} dBm")));
                             ui.end_row();
-                            ui.label(t("results.stats.mbps"));
+                            ui.label(t("results.stats.mbps"))
+                                .on_hover_text(t("results.throughput_note"));
                             ui.label(s.mean_mbps.map_or("-".into(), |v| format!("{v:.0} Mbps")));
                             ui.end_row();
                         });

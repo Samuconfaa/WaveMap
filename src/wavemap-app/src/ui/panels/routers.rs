@@ -192,6 +192,21 @@ fn entry_details(ui: &mut Ui, e: &RouterEntry, advanced: bool) {
     }
 }
 
+/// Name shown for a catalogue entry: `vendor model`, or the model alone when it already starts
+/// with the vendor name (the built-in entries are named "Generic Wi-Fi 6 …" by vendor "Generic").
+pub fn entry_label(vendor: &str, model: &str) -> String {
+    let (v, m) = (vendor.trim(), model.trim());
+    let starts = m
+        .get(..v.len())
+        .is_some_and(|head| head.eq_ignore_ascii_case(v))
+        && m[v.len()..].chars().next().is_none_or(char::is_whitespace);
+    if v.is_empty() || starts {
+        m.to_string()
+    } else {
+        format!("{v} {m}")
+    }
+}
+
 /// The catalogue: search, pick, details, custom entries. Picking arms the placement tool.
 pub fn catalog_panel(ui: &mut Ui, rui: &mut RoutersUi, state: &mut AppState, ed: &mut Editor) {
     ui.heading(t("panel.router_catalog"));
@@ -209,11 +224,11 @@ pub fn catalog_panel(ui: &mut Ui, rui: &mut RoutersUi, state: &mut AppState, ed:
         .chain(state.catalog.user().iter().map(|e| (e, true)))
         .filter(|(e, _)| {
             needle.is_empty()
-                || format!("{} {}", e.vendor, e.model)
+                || entry_label(&e.vendor, &e.model)
                     .to_lowercase()
                     .contains(&needle)
         })
-        .map(|(e, user)| (e.id.clone(), format!("{} {}", e.vendor, e.model), user))
+        .map(|(e, user)| (e.id.clone(), entry_label(&e.vendor, &e.model), user))
         .collect();
     egui::ScrollArea::vertical()
         .id_salt("catalog_list")
@@ -242,7 +257,7 @@ pub fn catalog_panel(ui: &mut Ui, rui: &mut RoutersUi, state: &mut AppState, ed:
         .and_then(|id| state.catalog.find(&id).cloned());
     if let Some(e) = picked {
         ui.separator();
-        ui.strong(format!("{} {}", e.vendor, e.model));
+        ui.strong(entry_label(&e.vendor, &e.model));
         entry_details(ui, &e, advanced);
         ui.label(t("router.click_to_place"));
         if state.catalog.user().iter().any(|u| u.id == e.id)
@@ -395,7 +410,7 @@ pub fn router_properties(ui: &mut Ui, state: &mut AppState, id: RouterId) {
             });
         }
     });
-    ui.label(format!("{} {}", r.spec.vendor, r.spec.model));
+    ui.label(entry_label(&r.spec.vendor, &r.spec.model));
     // Floor.
     let floors: Vec<_> = state
         .project
@@ -575,6 +590,19 @@ fn pattern_editor(ui: &mut Ui, state: &mut AppState, id: RouterId, pattern: Ante
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn t76vendor_is_not_repeated_in_the_label() {
+        assert_eq!(
+            entry_label("Generic", "Generic Wi-Fi 6 (802.11ax) 2x2"),
+            "Generic Wi-Fi 6 (802.11ax) 2x2"
+        );
+        assert_eq!(entry_label("generic", "GENERIC X"), "GENERIC X");
+        assert_eq!(entry_label("Acme", "AX3000"), "Acme AX3000");
+        // A model that only starts with the same letters keeps the vendor.
+        assert_eq!(entry_label("Asus", "AsusWrt RT-1"), "Asus AsusWrt RT-1");
+        assert_eq!(entry_label("", "Solo"), "Solo");
+    }
+
     use super::*;
 
     fn form() -> CustomForm {

@@ -16,7 +16,7 @@ use wavemap_sim::NO_ROUTER;
 use wavemap_sim::deadzone::dead_zone_mask;
 
 use crate::jobs::Finished;
-use crate::results::{HATCH_TILE_PX, ResultView, Scale};
+use crate::results::{HATCH_TILE_PX, ResultView, Scale, ScaleMode};
 use crate::ui::colormap::color_at;
 
 /// Long side of the simple PNG map, in pixels (cells are scaled by a whole factor).
@@ -114,10 +114,15 @@ pub fn dead_top_first(f: &Finished, threshold_dbm: f64) -> Vec<bool> {
 }
 
 /// Simple PNG of the current view of `f`.
-pub fn simple_png_of(f: &mut Finished, project: &Project, view: ResultView) -> ColorImage {
-    let heat = f.image(project, view);
+pub fn simple_png_of(
+    f: &mut Finished,
+    project: &Project,
+    view: ResultView,
+    mode: ScaleMode,
+) -> ColorImage {
+    let heat = f.image(project, view, mode);
     let dead = dead_top_first(f, project.settings.dead_zone_threshold_dbm);
-    let scale = f.scale(project, view);
+    let scale = f.scale(project, view, mode);
     let bar = (view != ResultView::Router).then_some(&scale);
     simple_image(&heat, &dead, bar)
 }
@@ -252,6 +257,7 @@ impl PendingShot {
 mod tests {
     use super::*;
     use crate::jobs::SimRunner;
+    use crate::results::heat_image;
     use crate::state::AppState;
     use wavemap_core::fixtures::apartment_2br;
 
@@ -284,7 +290,7 @@ mod tests {
         let mut runner = finished(&state, Band::Ghz5);
         let f = runner.result_mut(state.floor, Band::Ghz5).expect("result");
         let (cols, rows) = (f.result.cols, f.result.rows);
-        let img = simple_png_of(f, &state.project, ResultView::Power);
+        let img = simple_png_of(f, &state.project, ResultView::Power, ScaleMode::Fixed);
         let k = cell_px(cols, rows);
         assert_eq!(img.size, [cols * k, rows * k + 2 * BAR_GAP_PX + BAR_H_PX]);
         let (w, h, data) = decode(&encode_png(&img).expect("encoded"));
@@ -304,8 +310,28 @@ mod tests {
         assert!(distinct.len() > 10);
 
         // The router view has no bar.
-        let routers = simple_png_of(f, &state.project, ResultView::Router);
+        let routers = simple_png_of(f, &state.project, ResultView::Router, ScaleMode::Fixed);
         assert_eq!(routers.size, [cols * k, rows * k]);
+    }
+
+    /// T72 (automated part): the simple PNG uses the scale chosen on screen.
+    #[test]
+    fn t72simple_png_follows_the_scale_mode() {
+        let state = AppState::new(apartment_2br());
+        let mut runner = finished(&state, Band::Ghz2_4);
+        let f = runner
+            .result_mut(state.floor, Band::Ghz2_4)
+            .expect("result");
+        let fixed = simple_png_of(f, &state.project, ResultView::Power, ScaleMode::Fixed);
+        let fitted = simple_png_of(f, &state.project, ResultView::Power, ScaleMode::Fitted);
+        assert_eq!(fixed.size, fitted.size);
+        let heat_px = fixed.size[0] * (fixed.size[1] - 2 * BAR_GAP_PX - BAR_H_PX);
+        assert_ne!(fixed.pixels[..heat_px], fitted.pixels[..heat_px]);
+        let screen = f.image(&state.project, ResultView::Power, ScaleMode::Fitted);
+        let mbps = f.mbps(&state.project);
+        let scale = f.scale(&state.project, ResultView::Power, ScaleMode::Fitted);
+        let on_screen = heat_image(&f.result, ResultView::Power, &mbps, &scale);
+        assert_eq!(screen.pixels, on_screen.pixels);
     }
 
     #[test]
