@@ -22,7 +22,8 @@ use wavemap_sim::{
 
 use crate::i18n::t;
 use crate::results::{
-    ResultView, Scale, dead_runs, hatch_tile, heat_image, power_scale, throughput_scale,
+    ResultView, Scale, ScaleMode, dead_runs, fitted_power_scale, hatch_tile, heat_image,
+    power_scale, throughput_scale,
 };
 use crate::state::AppState;
 
@@ -173,18 +174,22 @@ impl Finished {
         }
     }
 
-    /// Colour scale of `view` (the throughput scale follows the best cell).
-    pub fn scale(&mut self, project: &Project, view: ResultView) -> Scale {
-        match view {
-            ResultView::Throughput => throughput_scale(&self.mbps(project)),
-            ResultView::Power | ResultView::Router => power_scale(),
+    /// Colour scale of `view` (the throughput scale follows the best cell; the power scale is
+    /// fixed or fitted to the cells inside the rooms, see [`ScaleMode`]).
+    pub fn scale(&mut self, project: &Project, view: ResultView, mode: ScaleMode) -> Scale {
+        match (view, mode) {
+            (ResultView::Throughput, _) => throughput_scale(&self.mbps(project)),
+            (ResultView::Power, ScaleMode::Fitted) => {
+                fitted_power_scale(&self.result, &self.indoor)
+            }
+            (ResultView::Power | ResultView::Router, _) => power_scale(),
         }
     }
 
     /// Image of `view` (for the texture and the CPU export).
-    pub fn image(&mut self, project: &Project, view: ResultView) -> ColorImage {
+    pub fn image(&mut self, project: &Project, view: ResultView, mode: ScaleMode) -> ColorImage {
         let mbps = self.mbps(project);
-        let scale = self.scale(project, view);
+        let scale = self.scale(project, view, mode);
         heat_image(&self.result, view, &mbps, &scale)
     }
 
@@ -434,6 +439,7 @@ impl SimRunner {
         floor: Option<FloorId>,
         band: Band,
         view: ResultView,
+        mode: ScaleMode,
     ) -> Option<ResultLayer> {
         let hatch = self
             .hatch
@@ -446,7 +452,7 @@ impl SimRunner {
             })
             .id();
         let f = self.result_mut(floor, band)?;
-        let scale = f.scale(project, view);
+        let scale = f.scale(project, view, mode);
         let fresh = matches!(&f.texture, Some((v, s, _)) if *v == view && *s == scale);
         if !fresh {
             // A grid coarser than configured is smoothed for display only (bilinear filter);
@@ -458,7 +464,7 @@ impl SimRunner {
             } else {
                 TextureOptions::NEAREST
             };
-            let image = f.image(project, view);
+            let image = f.image(project, view, mode);
             f.texture = Some((view, scale, ctx.load_texture("sim_result", image, filter)));
         }
         let texture = f.texture.as_ref()?.2.id();
@@ -531,6 +537,49 @@ mod tests {
             assert!(t0.elapsed().as_secs() < 30, "job did not finish");
             std::thread::sleep(std::time::Duration::from_millis(2));
         }
+    }
+
+    /// T69: on the reference apartment at 2.4 GHz the fitted scale spreads the living-room
+    /// values over most of the colours, where the fixed scale used a narrow band of them.
+    #[test]
+    fn t69_fitted_scale_spreads_the_living_room_colours() {
+        let state = AppState::new(apartment_2br());
+        let mut runner = SimRunner::default();
+        runner.start(&state, Band::Ghz2_4).expect("starts");
+        finish(&mut runner);
+        let f = runner
+            .result_mut(state.floor, Band::Ghz2_4)
+            .expect("result");
+        let fixed = f.scale(&state.project, ResultView::Power, ScaleMode::Fixed);
+        let fitted = f.scale(&state.project, ResultView::Power, ScaleMode::Fitted);
+        // Living room: x < 6 m, inside the rooms.
+        let living: Vec<f32> = (0..f.result.power_dbm.len())
+            .filter(|&i| {
+                let (col, _) = (i % f.result.cols, i / f.result.cols);
+                let x = f.result.origin.x + (col as f64 + 0.5) * f.result.cell_m;
+                f.indoor[i] && x < 6.0
+            })
+            .map(|i| f.result.power_dbm[i])
+            .collect();
+        assert!(living.len() > 100);
+        let spread = |s: &Scale| {
+            let ts: Vec<f32> = living.iter().map(|&v| s.t(v)).collect();
+            ts.iter().copied().fold(f32::MIN, f32::max)
+                - ts.iter().copied().fold(f32::MAX, f32::min)
+        };
+        assert!(fitted.max - fitted.min >= 20.0);
+        assert!(spread(&fitted) >= 0.4, "fitted spread {}", spread(&fitted));
+        println!(
+            "living-room spread: fixed {} fitted {}",
+            spread(&fixed),
+            spread(&fitted)
+        );
+        assert!(
+            spread(&fitted) > spread(&fixed) * 1.5,
+            "{} vs {}",
+            spread(&fitted),
+            spread(&fixed)
+        );
     }
 
     #[test]

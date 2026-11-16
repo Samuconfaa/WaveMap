@@ -14,7 +14,7 @@ use crate::calib::CalibRunner;
 use crate::export::{self, PendingShot, ShotPoll};
 use crate::i18n::t;
 use crate::jobs::{CellInfo, SimRunner, fill};
-use crate::results::{ResultView, format_value};
+use crate::results::{ResultView, ScaleMode, format_value};
 use crate::state::{AppState, Selection, UserError};
 use crate::ui::canvas::{self, Editor};
 use crate::ui::colormap::router_color;
@@ -48,6 +48,8 @@ pub struct WaveMapApp {
     calib: CalibRunner,
     band: Band,
     view: ResultView,
+    /// Fixed or fitted power colours (view state, not saved in the project).
+    scale_mode: ScaleMode,
     shot: Option<PendingShot>,
     /// Last export outcome, shown in the status bar.
     notice: Option<String>,
@@ -84,6 +86,7 @@ impl Default for WaveMapApp {
             calib: CalibRunner::default(),
             band: Band::Ghz2_4,
             view: ResultView::default(),
+            scale_mode: ScaleMode::default(),
             shot: None,
             notice: None,
             probe: None,
@@ -485,7 +488,7 @@ impl WaveMapApp {
         let Some(f) = self.sim.result_mut(self.state.floor, self.band) else {
             return;
         };
-        let img = export::simple_png_of(f, &self.state.project, self.view);
+        let img = export::simple_png_of(f, &self.state.project, self.view, self.scale_mode);
         let r = export::write_png(path, &img);
         self.finish_export(path, r);
         if fallback && self.notice.is_some() {
@@ -627,7 +630,7 @@ impl WaveMapApp {
                     .collect(),
             ),
             view => LegendBody::Gradient {
-                scale: f.scale(project, view),
+                scale: f.scale(project, view, self.scale_mode),
                 view,
             },
         };
@@ -645,6 +648,9 @@ impl WaveMapApp {
                 ),
                 true,
             ));
+        }
+        if self.view == ResultView::Power && self.scale_mode == ScaleMode::Fitted {
+            notes.push((t("legend.fitted"), false));
         }
         if f.is_stale() {
             notes.push((t("legend.stale"), true));
@@ -820,6 +826,7 @@ impl eframe::App for WaveMapApp {
             self.state.floor,
             self.band,
             self.view,
+            self.scale_mode,
         );
         self.editor.legend = self.legend();
         self.editor.markers = self.calib.markers(self.state.floor, self.band);
@@ -885,6 +892,7 @@ impl eframe::App for WaveMapApp {
                         &mut self.sim,
                         &mut self.band,
                         &mut self.view,
+                        &mut self.scale_mode,
                     );
                     // RF parameters stay hidden until advanced mode (T63).
                     if self.state.advanced {
