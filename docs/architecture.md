@@ -383,6 +383,9 @@ implementazione originale). Nessun codice copyleft.
 | D28 | Generatore pseudo-casuale proprio (SplitMix64) per split e partenze | Determinismo garantito e nessuna crate `rand` per due usi |
 | D29 | Golden letti dalla griglia completa (`simulate_floor` + `power_at`), non da `best_power_at` | Coprono tutta la catena usata dall'utente, griglia compresa; arrotondati a 0.01 dB perché il file non cambi per differenze di ultimo bit |
 | D30 | Numero di riga del CSV calcolato dall'offset in byte, non da `csv::Position::line` | Il contatore della crate è sbagliato con CRLF e CR (B02) |
+| D31 | Un cambio di progetto (*Apri*, *Nuovo*) azzera i risultati e annulla il job in corso (`SimRunner::reset`) | I risultati sono indicizzati per (piano, banda) e gli id dei piani ripartono da zero: senza reset la heatmap del vecchio progetto si agganciava al nuovo (B06) |
+| D32 | Pannelli laterali al massimo al 35 % della larghezza della finestra; il pannello dei risultati scorre anche in orizzontale | Le tabelle della calibrazione allargavano il pannello fino a coprire la pianta (B07) |
+| D33 | Distribuzione solo tramite archivi su GitHub Releases (`release.yml` su tag `vX.Y.Z`, `scripts/package.sh`), crate con `publish = false` | È un'applicazione, non una libreria; il nome base "wavemap" è affollato (R6). Build con `--locked` e toolchain stable: due build della stessa revisione danno lo stesso binario |
 
 ## Sicurezza e robustezza
 

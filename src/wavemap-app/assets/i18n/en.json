@@ -267,7 +267,7 @@
   "calib.stale": "The project changed after the calibration: run it again before applying.",
   "calib.apply": "Apply to project",
   "calib.discard": "Discard",
-  "calib.applied": "Calibrated parameters applied to the project (Ctrl+Z to undo)",
+  "calib.applied": "Calibrated parameters applied to the project (Edit → Undo to revert)",
   "calib.err.apply": "Cannot apply the calibrated parameters",
   "calib.err.io": "Cannot read the measurement file: check that it exists and that you have permission",
   "calib.err.too_large": "Measurement file too large (at most 10 MB)",

@@ -398,6 +398,16 @@ impl SimRunner {
         }
     }
 
+    /// Stops the running job and forgets every result: used when another project replaces the
+    /// current one, whose floor ids may match the old ones.
+    pub fn reset(&mut self) {
+        if let Some(r) = self.running.take() {
+            r.job.cancel();
+        }
+        self.results.clear();
+        self.checked_revision = None;
+    }
+
     /// Forgets the result of `floor` at `band`.
     pub fn clear(&mut self, floor: Option<FloorId>, band: Band) {
         self.results
@@ -520,6 +530,25 @@ mod tests {
             assert!(runner.poll().is_none(), "no error expected");
             assert!(t0.elapsed().as_secs() < 30, "job did not finish");
             std::thread::sleep(std::time::Duration::from_millis(2));
+        }
+    }
+
+    #[test]
+    fn b06_reset_forgets_results_and_the_running_job() {
+        let state = AppState::new(apartment_2br());
+        let mut runner = SimRunner::default();
+        runner.start(&state, Band::Ghz2_4).expect("starts");
+        finish(&mut runner);
+        assert!(runner.has_result_for(state.floor, Band::Ghz2_4));
+        runner.start(&state, Band::Ghz5).expect("starts");
+        runner.reset();
+        assert!(!runner.is_running());
+        assert!(!runner.has_result_for(state.floor, Band::Ghz2_4));
+        // Another project with the same floor id shows no result of the old one.
+        let other = AppState::new_empty("p", "f");
+        assert_eq!(other.floor, state.floor);
+        for band in Band::ALL {
+            assert!(!runner.has_result_for(other.floor, band));
         }
     }
 
