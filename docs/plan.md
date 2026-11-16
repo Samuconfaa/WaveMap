@@ -104,6 +104,18 @@ Dettaglio di ogni iterazione in `docs/iterations/it-XX.md`.
 | M4 Calibrazione | 11 | Fit con report residuo |
 | M5 Release | 12-13 | Matrice di test completa, pacchetti per 3 OS, tag `v0.1.0` |
 
+## Esito del piano
+
+Al 16 nov 2026 tutte le 13 iterazioni sono completate e le milestone M1-M5 raggiunte, con una
+riserva su M5: lo smoke test manuale (T65) è stato eseguito solo su macOS; Windows e Linux sono
+coperti da build e test della CI. La matrice chiude con 87 test su 88 passati e 1 parziale (T65),
+8 bug trovati e risolti (B01-B08), nessun bug aperto. La release `v0.1.0` è prodotta da
+`release.yml` al push del tag su `main`.
+
+Prossima versione (da pianificare): sfondo immagine (FO1), banda 6 GHz (FO2), percorsi misti
+riflessione + diffrazione, installer nativi e firma del codice (FO6), smoke test manuale su
+Windows e Linux.
+
 ## Dipendenze tra iterazioni
 
 - 01 → 02 → 03 → 04 → 05 (catena dell'editor).
@@ -125,7 +137,7 @@ Dettaglio di ogni iterazione in `docs/iterations/it-XX.md`.
 | API screenshot egui per PNG | Media | Basso | Export CPU di riserva (stessa palette) |
 | Rilevamento stanze con geometria libera (angoli arbitrari) | Media | Medio | Tolleranza 1 cm, test con proptest, segnalazione di casi ambigui |
 | Throughput 160 MHz / stream = antenne: stima ottimistica | Alta | Basso | Etichetta "stima massima teorica", tabella modificabile |
-| Disponibilità del nome su crates.io/GitHub | Media | Basso | Verifica prima della pubblicazione (it-13) |
+| Disponibilità del nome su crates.io/GitHub | Media | Basso | Verificata in it-01 e it-13: `wavemap-rf` libero su crates.io, nessun "WaveMap RF" su GitHub. Chiuso: distribuzione solo da GitHub Releases, crate non pubblicate |
 | Differenze di rendering tra OS (egui/OpenGL) | Bassa | Medio | CI su 3 OS e smoke test manuale |
 | Tempi stretti | Media | Alto | MVP a it-10; 11-13 a priorità decrescente |
 

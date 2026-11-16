@@ -80,10 +80,10 @@ Valori analitici di riferimento (default: 2.45 GHz / 5.50 GHz, `n = 2`, TX 20 dB
 | T62 | UI | UI non bloccata | Simulare piano grande | Frame < 50 ms, Annulla reattivo | M | 09 | ✅ | Prova manuale con `stress_2000m2.wmap.json` (32 000 celle, ~24 s): scroll, hover e coordinate fluidi durante sonda e calcolo; Annulla al 32% immediato. Frame non misurati numericamente |
 | T63 | UI | Parametri avanzati nascosti | Avvio con default | RF nascosta fino a "Modalità avanzata" | M | 10 | ✅ | Prova manuale: all'avvio nessun parametro RF nel pannello; con Vista → Modalità avanzata compare "Parametri avanzati" (esponente, ordini, budget, ricevitore, efficienza, tabella). Cambiare l'esponente marca il risultato come non aggiornato |
 | T64 | i18n | Chiavi IT/EN | Confronto insiemi di chiavi | Stesse chiavi, nessun valore vuoto | A | 12 | ✅ | `tables_have_same_keys`, `t64_values_are_filled_and_placeholders_match` (anche segnaposto `{x}` uguali), `t64_calibration_enum_keys_are_translated`, `every_literal_key_in_the_sources_is_translated`; ricerca di stringhe hard-coded: solo unità (dBm, cm) e filtri file |
-| T65 | Portabilità | Smoke test su 3 OS | Build e avvio su Windows/macOS/Linux | Avvio, apertura, simulazione, export | M | 13 | ⬜ | Parziale it-01: build, clippy, test e avvio finestra OK su macOS (smoke 10 s); Windows/Linux in attesa della prima esecuzione CI |
+| T65 | Portabilità | Smoke test su 3 OS | Build e avvio su Windows/macOS/Linux | Avvio, apertura, simulazione, export | M | 13 | ✅ parziale | macOS (it-13, build release): nuovo progetto, muri, stanza chiusa, router, simulazione, export PNG e JSON, apertura progetto, import CSV, calibrazione, applica, risimula, drag e rotazione router: OK; trovati e corretti B06-B08. Windows/Linux: solo build e test della CI, smoke manuale non eseguito (nessuna macchina disponibile) |
 | T66 | Regressione | `apartment_2br` | Simulare con default | Valori sulle sonde entro ±0.5 dB dai golden | A | 12 | ✅ | `regression::t66_*`: 10 sonde × 2 bande; golden in `tests/fixtures/apartment_2br.golden.json`, rivisti a mano contro spazio libero e perdita dei muri |
 | T67 | Regressione | `townhouse_2floor` | Simulare con default | Valori sulle sonde entro ±0.5 dB dai golden | A | 12 | ✅ | `regression::t67_*`: 5 sonde per piano × 2 piani × 2 bande; piano superiore ≈ −44 dBm a 2.4 GHz (soletta 18 dB) |
-| T68 | Router | Posizionamento | Piazzare, spostare, ruotare | Posizione/orientamento aggiornati, annulla funziona | M | 05 | ✅ parziale | macOS: piazza, proprietà, annulla; drag/maniglia da provare a mano · `t68_router_place_move_rotate_with_undo` |
+| T68 | Router | Posizionamento | Piazzare, spostare, ruotare | Posizione/orientamento aggiornati, annulla funziona | M | 05 | ✅ | macOS: piazza, proprietà, annulla; it-13: trascinamento (3,00;4,00 → 3,70;2,70 con aggancio) e maniglia di rotazione (0° → −90°) provati a mano · `t68_router_place_move_rotate_with_undo` |
 | T69 | Editor | Disegno e materiali | Disegnare muro, porta, finestra | Oggetti creati con materiale e spessore | M | 04 | ✅ | Eseguito su macOS pilotando l'app (clic reali, 15 nov 2026): casa 9×4 m con 2 tramezzi, porta e finestra, partizione cambiata in cartongesso; annulla/ripristino da tastiera; salva (dialogo nativo) e riapri identica. Limiti: solo macOS, nessun test di Windows/Linux |
 | T70 | Editor | Rilevamento stanze | Chiudere un ciclo | Stanza rilevata, rinominabile | A | 04 | ✅ | `closing_a_loop_detects_a_room`, `three_room_house_survives_save_and_reload` (3 stanze da cicli chiusi, nome assegnato e salvato). Rinomina dal pannello provata a mano (Salotto, Camera) e ricaricata |
 
@@ -123,18 +123,26 @@ Valori analitici di riferimento (default: 2.45 GHz / 5.50 GHz, `n = 2`, TX 20 dB
 | B03 | Testo di avviso ambra con contrasto 2:1 sul tema chiaro (WCAG AA chiede 4.5:1) | Media | 12 | Risolto |
 | B04 | Il dialogo d'errore ripeteva in inglese il testo del tipo di errore sotto il messaggio tradotto | Bassa | 12 | Risolto |
 | B05 | Simulazione senza router: il job partiva e falliva subito invece di non partire (EC-14) | Bassa | 12 | Risolto |
+| B06 | Dopo *Apri* o *Nuovo* restava visibile la heatmap del progetto precedente (gli id dei piani coincidono), segnata solo come "non aggiornata" | Media | 13 | Risolto |
+| B07 | Dopo una calibrazione la tabella del report allargava il pannello dei risultati fino a coprire tutta la pianta | Media | 13 | Risolto |
+| B08 | Il messaggio dopo "Applica al progetto" citava Ctrl+Z anche su macOS (dove è Cmd+Z) | Bassa | 13 | Risolto |
 
 Usare ID `B01`, `B02`, … con gravità Alta/Media/Bassa e stato Aperto/Risolto.
 
 ## Esito complessivo
 
-Dopo it-12 (16 nov 2026): **86 test della matrice su 88 passati**, 1 parziale, 1 da eseguire.
+Dopo it-13 (16 nov 2026, release v0.1.0): **87 test della matrice su 88 passati**, 1 parziale.
 
-- Funzionali: 68 ✅ su 70; T68 ✅ parziale (drag del router e maniglia di rotazione da provare a mano);
-  T65 (smoke su Windows e Linux) resta per it-13.
+- Funzionali: 69 ✅ su 70; T65 ✅ parziale (smoke manuale completo solo su macOS; Windows e
+  Linux coperti da build e test della CI). T68 completato a mano in it-13.
 - Casi limite: 18 ✅ su 18.
 - Controlli aggiuntivi (NFR-04, NFR-09, proptest CSV, contrasto): tutti ✅.
-- `cargo test --workspace`: 295 test, nessun fallimento. Golden T66/T67 congelati il 16 nov 2026.
-- Bug: 5 trovati in it-12 (B01-B05), tutti risolti; nessun bug di gravità alta aperto.
-- Limite noto: verifiche manuali solo su macOS con tema scuro; il tema chiaro è coperto dal test
-  di contrasto, non provato a vista.
+- `cargo test --workspace`: 296 test, nessun fallimento; test di performance `--ignored` in
+  release: 5 su 5 OK. Golden T66/T67 invariati dal 16 nov 2026.
+- Archivio di release macOS (aarch64) prodotto con `scripts/package.sh`: contenuto, checksum e
+  avvio verificati. Build riproducibile: due build release della stessa revisione in cartelle
+  `target` diverse danno lo stesso SHA-256; la cross-build macOS x86_64 compila.
+- Bug: 8 in totale (B01-B05 in it-12, B06-B08 nel test finale di it-13), tutti risolti; nessun
+  bug aperto.
+- Limiti noti: verifiche manuali solo su macOS con tema scuro; tema chiaro coperto dal test di
+  contrasto; eseguibili non firmati.

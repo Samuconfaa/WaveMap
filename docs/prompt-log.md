@@ -291,11 +291,54 @@ Congelare il comportamento del modello prima del rilascio e chiudere i casi limi
 
 ---
 
+## Prompt 09 (it-13)
+
+### Contesto
+Rilascio: matrice completa, smoke test finale, correzione dei bug residui, workflow di release, note di rilascio.
+
+### Prompt
+```
+procedi con la it 13
+```
+poi `Sì, parti` (approvazione del piano).
+
+### Output utile
+Smoke test completo su macOS con controllo del computer (apri, disegna, simula, esporta, calibra, drag e rotazione del
+router): tre bug trovati solo usando l'app come un utente (B06 heatmap del progetto precedente, B07 pannello che copre
+la pianta, B08 "Ctrl+Z" su macOS). `release.yml` + `scripts/package.sh` provati in locale; build riproducibile verificata.
+
+### Decisioni prese dall'AI (da rivedere)
+- Nessuna pubblicazione su crates.io (`publish = false`): distribuzione solo da GitHub Releases (D33).
+- T65 dichiarato parziale invece che superato: Windows e Linux non provati a mano.
+- Pannelli laterali limitati al 35 % della finestra (D32).
+- Merge su `main`, tag e push lasciati all'approvazione esplicita dell'utente.
+
+### Motivazione
+Il test manuale finale era l'unico modo di vedere difetti di integrazione tra pannelli e stato (B06, B07) che i test
+unitari non coprivano.
+
+---
+
 ## Osservazioni finali
 
-Compilare al termine del progetto, riflettendo su:
-- Quali prompt si sono rivelati più efficaci e perché.
-- Quali prompt hanno generato codice meno utile o fuorviante.
-- In che modo l'AI ha migliorato il processo di sviluppo.
-- In quali casi è stato necessario correggere o rifiutare l'output.
-- Cosa si farebbe diversamente in un progetto futuro.
+**Prompt più efficaci.** Quelli corti che rimandavano a un file di iterazione ben scritto ("procedi con la it N"): il
+contesto stava in `docs/`, non nel prompt, e ogni iterazione partiva da scope, task e test già definiti. Anche il
+passaggio "piano → conferma → implementazione" ha funzionato: le scelte discutibili (schema v2, default del budget)
+sono emerse prima del codice.
+
+**Output meno utile o fuorviante.** Le bozze iniziali della documentazione contenevano valori plausibili ma non
+verificati (fattori di larghezza delle tabelle MCS, la tabella dei livelli di degradazione "2/2"): sono stati corretti
+solo quando il codice e i test li hanno messi alla prova (it-09, it-10). Anche i primi golden sono nati dall'output del
+codice stesso e hanno richiesto una revisione a mano contro le formule.
+
+**Dove l'AI ha migliorato il processo.** Test analitici e golden scritti insieme al modello; proptest che ha trovato un
+bug reale (B02); quality gate ripetuto a ogni iterazione; documentazione aggiornata nello stesso branch del codice. Il
+test dell'interfaccia eseguito dall'AI con il controllo del computer ha trovato B04, B06, B07 e B08.
+
+**Correzioni e rifiuti.** Errori di compilazione e di API corretti al primo gate (firme di closure, nomi di campo JSON);
+un contatore di righe CSV sbagliato al primo tentativo; durante il test manuale l'AI ha dovuto distinguere un artefatto
+dello strumento (click in background recapitati due volte) da un bug dell'app, verificandolo prima di cambiare codice.
+
+**Cosa fare diversamente.** Prevedere fin da it-04 uno smoke test manuale (o automatico dell'interfaccia) per ogni
+iterazione con UI, invece di concentrarlo alla fine; avere macchine o runner Windows e Linux per le prove manuali;
+congelare prima i valori di riferimento delle tabelle fisiche, con le fonti, invece di correggerli strada facendo.
