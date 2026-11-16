@@ -33,7 +33,7 @@ ProjectRoot/
 ├─ .github/workflows/ci.yml         ← it-01, release in it-13
 ├─ docs/
 │  ├─ spec.md  plan.md  architecture.md  test-matrix.md  prompt-log.md  api-notes.md
-│  └─ iterations/it-01.md ... it-13.md
+│  └─ iterations/it-01.md ... it-15.md
 └─ src/
    ├─ wavemap-core/
    │  ├─ Cargo.toml
@@ -91,6 +91,8 @@ ProjectRoot/
 | 11 | `it-11-calibration` | Import CSV, fit Nelder-Mead, report residuo | Calibrazione end-to-end con recupero dei parametri su dati sintetici |
 | 12 | `it-12-hardening-regression` | Regressione, proptest, i18n completo, accessibilità, edge case | Tutti i test della matrice eseguiti; bug aperti classificati |
 | 13 | `it-13-release` | Rifinitura, testing finale, stabilizzazione, packaging | Release v0.1.0 su `main` con archivi per 3 OS |
+| 14 | `it-14-app-icon` | Icona dell'applicazione con angoli arrotondati (dopo v0.1.0) | Icona su finestra, barra delle applicazioni e Dock; file `.icns` |
+| 15 | `it-15-ux-fixes` | Scala della heatmap, lingua e tema dal menu, preferenze, etichette, test UTD indipendente | Difetti D1-D6 della verifica del 16 nov 2026 chiusi; candidata a v0.1.1 |
 
 Dettaglio di ogni iterazione in `docs/iterations/it-XX.md`.
 

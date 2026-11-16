@@ -84,6 +84,13 @@ Valori analitici di riferimento (default: 2.45 GHz / 5.50 GHz, `n = 2`, TX 20 dB
 | T66 | Regressione | `apartment_2br` | Simulare con default | Valori sulle sonde entro ±0.5 dB dai golden | A | 12 | ✅ | `regression::t66_*`: 10 sonde × 2 bande; golden in `tests/fixtures/apartment_2br.golden.json`, rivisti a mano contro spazio libero e perdita dei muri |
 | T67 | Regressione | `townhouse_2floor` | Simulare con default | Valori sulle sonde entro ±0.5 dB dai golden | A | 12 | ✅ | `regression::t67_*`: 5 sonde per piano × 2 piani × 2 bande; piano superiore ≈ −44 dBm a 2.4 GHz (soletta 18 dB) |
 | T68 | Router | Posizionamento | Piazzare, spostare, ruotare | Posizione/orientamento aggiornati, annulla funziona | M | 05 | ✅ | macOS: piazza, proprietà, annulla; it-13: trascinamento (3,00;4,00 → 3,70;2,70 con aggancio) e maniglia di rotazione (0° → −90°) provati a mano · `t68_router_place_move_rotate_with_undo` |
+| T69 | Risultati | Scala della potenza | Scala fissa e adattata alla pianta | Fissa −90…−20; adattata a multipli di 5 dB, ampiezza ≥ 20 dB; ≥ 3 colori nel soggiorno di riferimento | A | 15 | ⬜ | Difetto D1 della verifica del 16 nov 2026 |
+| T70 | Risultati | Legenda e PNG | Legenda e PNG con la scala in uso | Valori coincidenti con la scala scelta | A + M | 15 | ⬜ | |
+| T71 | i18n | Cambio lingua | Menu Vista → Lingua | Testi aggiornati senza riavvio; scelta mantenuta al riavvio | A + M | 15 | ⬜ | Difetto D2 |
+| T72 | Persistenza | Preferenze | Lingua, tema, modalità avanzata | Round-trip, migrazione v1 → v2, file illeggibile → default con avviso | A | 15 | ⬜ | |
+| T73 | Accessibilità | Tema | Tema chiaro e scuro dal menu | Contrasto etichette ≥ 4,5:1; nessun testo illeggibile | A + M | 15 | ⬜ | Difetti D5, D6 |
+| T74 | UI | Testi | Nome nel catalogo, riga della velocità | Nessuna ripetizione del produttore; "massimo teorico" nella statistica | A | 15 | ⬜ | Difetti D3, D4 |
+| T75 | Modello | UTD indipendente | Coefficiente UTD contro formula valutata a mano | Scarto ≤ 0,1 dB in tre punti | A | 15 | ⬜ | Solo test: il modello non cambia |
 | T69 | Editor | Disegno e materiali | Disegnare muro, porta, finestra | Oggetti creati con materiale e spessore | M | 04 | ✅ | Eseguito su macOS pilotando l'app (clic reali, 15 nov 2026): casa 9×4 m con 2 tramezzi, porta e finestra, partizione cambiata in cartongesso; annulla/ripristino da tastiera; salva (dialogo nativo) e riapri identica. Limiti: solo macOS, nessun test di Windows/Linux |
 | T70 | Editor | Rilevamento stanze | Chiudere un ciclo | Stanza rilevata, rinominabile | A | 04 | ✅ | `closing_a_loop_detects_a_room`, `three_room_house_survives_save_and_reload` (3 stanze da cicli chiusi, nome assegnato e salvato). Rinomina dal pannello provata a mano (Salotto, Camera) e ricaricata |
 
@@ -131,6 +138,8 @@ Valori analitici di riferimento (default: 2.45 GHz / 5.50 GHz, `n = 2`, TX 20 dB
 Usare ID `B01`, `B02`, … con gravità Alta/Media/Bassa e stato Aperto/Risolto.
 
 ## Esito complessivo
+
+Pianificati per it-15 (non ancora eseguiti): T69-T75, dalla verifica del 16 nov 2026 sulla GUI.
 
 Dopo it-13 (16 nov 2026, release v0.1.0): **87 test della matrice su 88 passati**, 1 parziale.
 
