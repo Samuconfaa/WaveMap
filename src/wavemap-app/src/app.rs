@@ -153,6 +153,7 @@ impl WaveMapApp {
         let fresh = AppState::new_empty(&t("project.default_name"), &t("floors.default_ground"));
         self.state.replace_project(fresh.project, None);
         self.calib.unload();
+        self.sim.reset();
         self.editor.view.needs_fit = true;
         self.editor.tools.cancel();
     }
@@ -168,6 +169,7 @@ impl WaveMapApp {
             Ok(project) => {
                 self.state.replace_project(project, Some(path));
                 self.calib.unload();
+                self.sim.reset();
                 self.editor.view.needs_fit = true;
                 self.editor.tools.cancel();
             }
