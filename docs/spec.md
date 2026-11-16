@@ -65,7 +65,7 @@ simulazione locale, comprensibile e calibrabile con poche misure reali.
 ### F4. Visualizzazione dei risultati
 - F4.1: heatmap della potenza ricevuta (dBm) per banda e per piano.
 - F4.2: throughput stimato (Mbps) da potenza ricevuta, standard, larghezza di canale e numero di stream.
-- F4.3: zone morte sotto soglia configurabile (default −75 dBm), evidenziate con tratteggio oltre al colore.
+- F4.3: zone morte sotto soglia configurabile (default −75 dBm, intervallo −110…−40 dBm), evidenziate con tratteggio oltre al colore.
 - F4.4: legenda con scala numerica; palette adatta ai daltonici (tipo viridis).
 - F4.5: disclaimer di accuratezza visibile nella schermata dei risultati.
 
@@ -219,7 +219,7 @@ Nessuna a runtime. Interfacce dati locali documentate in `docs/api-notes.md`
 - EC-11: CSV malformato, vuoto, con numeri non validi o enorme (limite di dimensione).
 - EC-12: tabella di attenuazione o di throughput con valori negativi, NaN o non monotoni.
 - EC-13: salvataggio interrotto (scrittura atomica: il file precedente resta integro).
-- EC-14: nessun router sul piano scelto (simulazione non avviabile, messaggio chiaro).
+- EC-14: nessun router nel progetto (simulazione non avviabile, messaggio chiaro). I router di altri piani servono il piano scelto attraverso il solaio (T25).
 
 ## Rischi principali
 

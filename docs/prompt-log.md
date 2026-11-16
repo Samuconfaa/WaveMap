@@ -266,6 +266,31 @@ al progetto finché l'utente non sceglie Applica.
 
 ---
 
+## Prompt 08 (it-12)
+
+### Contesto
+Hardening: golden di regressione, casi limite rimasti, i18n, accessibilità, messaggi d'errore, bug.
+
+### Prompt
+```
+procedi con la it 12
+```
+poi `Sì, parti` (approvazione del piano).
+
+### Output utile
+Golden su 40 sonde, test E02/E08/E11/E14, NFR-04/NFR-09, proptest del parser CSV. Il proptest ha trovato un bug reale
+(numeri di riga sbagliati con CRLF, B02); la prova manuale ha trovato il dettaglio inglese nei dialoghi (B04).
+
+### Decisioni prese dall'AI (da rivedere)
+- Golden generati alla prima esecuzione e rivisti a mano contro le formule (nessun golden precedente da confrontare).
+- Colore di avviso dipendente dal tema invece di un colore unico (nessun colore unico passa 4.5:1 su entrambi i temi).
+- Avvio senza router rifiutato prima del job.
+
+### Motivazione
+Congelare il comportamento del modello prima del rilascio e chiudere i casi limite senza aggiungere funzionalità.
+
+---
+
 ## Osservazioni finali
 
 Compilare al termine del progetto, riflettendo su:
