@@ -93,6 +93,10 @@ impl Default for WaveMapApp {
 
 const JSON_EXT: &str = "json";
 const PNG_EXT: &str = "png";
+/// Largest share of the window width a side panel may take.
+const SIDE_PANEL_MAX_FRACTION: f32 = 0.35;
+/// Smallest upper bound of a side panel width (points), for very narrow windows.
+const SIDE_PANEL_MIN_MAX: f32 = 220.0;
 
 /// Asks where to save an export with extension `ext`, suggesting `name`.
 fn save_dialog(name: &str, ext: &str) -> Option<PathBuf> {
@@ -842,9 +846,12 @@ impl eframe::App for WaveMapApp {
                     }
                 });
         }
+        // Wide content (the calibration tables) must not push the canvas off the window.
+        let side_max = (ui.available_width() * SIDE_PANEL_MAX_FRACTION).max(SIDE_PANEL_MIN_MAX);
         egui::Panel::left("side")
             .resizable(true)
-            .default_size(260.0)
+            .default_size(260.0_f32.min(side_max))
+            .max_size(side_max)
             .show(ui, |ui| {
                 egui::ScrollArea::vertical().show(ui, |ui| {
                     plan::floors_panel(ui, &mut self.state, &mut self.editor);
@@ -868,9 +875,10 @@ impl eframe::App for WaveMapApp {
         let mut calib_action = None;
         egui::Panel::right("results")
             .resizable(true)
-            .default_size(290.0)
+            .default_size(290.0_f32.min(side_max))
+            .max_size(side_max)
             .show(ui, |ui| {
-                egui::ScrollArea::vertical().show(ui, |ui| {
+                egui::ScrollArea::both().show(ui, |ui| {
                     results_action = results::show(
                         ui,
                         &mut self.state,
