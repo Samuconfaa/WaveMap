@@ -4,7 +4,10 @@ Tutte le modifiche rilevanti di WaveMap RF. Formato ispirato a
 [Keep a Changelog](https://keepachangelog.com/it-IT/1.1.0/); versioni secondo
 [Semantic Versioning](https://semver.org/lang/it/).
 
-## [Non rilasciato]
+## [0.1.1] - 2026-11-16
+
+Correzioni di usabilità dopo la verifica della v0.1.0 e icona dell'applicazione. Il modello di
+propagazione non cambia: a parità di progetto i valori calcolati sono gli stessi della v0.1.0.
 
 ### Aggiunto
 - Menu *Vista* → *Lingua* (italiano / inglese) e *Tema* (sistema / chiaro / scuro), salvati nelle preferenze
@@ -22,6 +25,9 @@ Tutte le modifiche rilevanti di WaveMap RF. Formato ispirato a
 - Nel catalogo il produttore non viene più ripetuto ("Generic Wi-Fi 6…" invece di "Generic Generic Wi-Fi 6…").
 - Sopra la heatmap le etichette hanno un fondo scuro; nome del router ed etichetta della stanza non si sovrappongono.
 - Contatore dei controlli scritto come "Errori: 1 · Avvisi: 0" (in inglese era "1 errors").
+
+### Corretto
+- Test della degradazione (T39) instabile sulla CI macOS per un margine di tempo troppo stretto.
 
 ## [0.1.0] - 2026-11-16
 
@@ -64,4 +70,5 @@ tipico è di **5-10 dB** rispetto alle misure reali.
 - Nessun percorso misto riflessione + diffrazione; nessuna banda a 6 GHz; nessuna immagine di
   sfondo della pianta.
 
+[0.1.1]: https://github.com/Samuconfaa/WaveMap/releases/tag/v0.1.1
 [0.1.0]: https://github.com/Samuconfaa/WaveMap/releases/tag/v0.1.0
