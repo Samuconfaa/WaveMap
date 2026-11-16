@@ -61,7 +61,15 @@ I valori nel DB incorporato sono **approssimazioni tipiche di profili generici**
 
 #### Preferenze (`preferences.json`)
 
-In `<cartella di configurazione>/preferences.json`: `{ "schema_version": 1, "lang": "it" | "en" | null, "advanced_mode": false }`. File mancante = default; file danneggiato o più recente = errore mostrato all'utente (mai reset silenzioso).
+In `<cartella di configurazione>/preferences.json` (macOS: `~/Library/Application Support/WaveMapRF/`):
+`{ "schema_version": 2, "lang": "it" | "en" | null, "advanced_mode": false, "theme": "system" | "light" | "dark" }`.
+
+- v1 (fino a v0.1.0) non aveva `theme`: alla lettura diventa v2 con `theme = "system"`, lingua e modalità avanzata
+  invariate; viene riscritto come v2 al primo salvataggio (it-15).
+- Scritto a ogni cambio dal menu Vista (lingua, tema, modalità avanzata).
+- File mancante = default. File danneggiato o più recente = l'app parte con i default e lo dice nella barra di stato
+  (mai reset silenzioso, mai dialogo bloccante all'avvio); il primo cambio dal menu lo sovrascrive.
+- Lingua all'avvio: preferenza salvata, poi `LC_ALL` / `LC_MESSAGES` / `LANG`, poi italiano.
 
 ### 2. CSV di calibrazione
 

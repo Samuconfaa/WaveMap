@@ -64,6 +64,13 @@ Gli eseguibili **non sono firmati**:
 - **Linux**: servono le librerie grafiche di sistema (X11 o Wayland, OpenGL, xkbcommon), presenti
   in una normale installazione desktop.
 
+## Lingua, tema, colori
+
+- **Lingua** (italiano / inglese) e **tema** (come il sistema / chiaro / scuro): menu *Vista*. La scelta resta salvata.
+- **Colori del segnale**: *Fissi* (−90…−20 dBm, uguali in ogni simulazione, per confrontare) oppure *Adattati* (coprono
+  solo i valori della pianta e mostrano le piccole differenze; la legenda indica la scala).
+- La "velocità media" è un **massimo teorico** per un dispositivo generico: quella reale è di solito più bassa.
+
 ## Limiti noti
 
 - L'errore tipico del modello è di 5-10 dB prima della calibrazione: confrontare scenari, non
