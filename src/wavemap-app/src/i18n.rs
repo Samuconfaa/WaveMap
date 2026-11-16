@@ -242,6 +242,62 @@ mod tests {
         assert!(checked > 100, "only {checked} keys found");
     }
 
+    /// T64: same keys (above), no empty value and the same `{placeholders}` in both languages.
+    #[test]
+    fn t64_values_are_filled_and_placeholders_match() {
+        fn placeholders(s: &str) -> Vec<&str> {
+            let mut out: Vec<&str> = s
+                .split('{')
+                .skip(1)
+                .filter_map(|p| p.split_once('}').map(|(name, _)| name))
+                .collect();
+            out.sort_unstable();
+            out.dedup();
+            out
+        }
+        let tb = tables();
+        for (key, it) in &tb.it {
+            let en = tb.en.get(key).map(String::as_str).unwrap_or_default();
+            assert!(!it.trim().is_empty(), "empty it value for {key}");
+            assert!(!en.trim().is_empty(), "empty en value for {key}");
+            assert_eq!(placeholders(it), placeholders(en), "placeholders of {key}");
+        }
+    }
+
+    /// T64: keys produced by the measurement parser and the calibration.
+    #[test]
+    fn t64_calibration_enum_keys_are_translated() {
+        use wavemap_core::measurements::{MeasurementError, RowProblem};
+        let tb = tables();
+        let mut keys = vec![
+            MeasurementError::Io(String::new()).i18n_key(),
+            MeasurementError::Malformed(String::new()).i18n_key(),
+            MeasurementError::TooLarge { bytes: 0 }.i18n_key(),
+            MeasurementError::TooManyRows.i18n_key(),
+            MeasurementError::NotUtf8.i18n_key(),
+            MeasurementError::BadHeader.i18n_key(),
+            MeasurementError::Empty.i18n_key(),
+            wavemap_sim::calibration::objective::Param::Exponent.i18n_key(),
+        ];
+        keys.extend(
+            [
+                RowProblem::WrongColumns,
+                RowProblem::BadNumber { column: "x" },
+                RowProblem::BadBand,
+                RowProblem::NoFloor,
+                RowProblem::OutsideFloor,
+                RowProblem::InsideWall,
+                RowProblem::DbmOutOfRange,
+            ]
+            .iter()
+            .map(RowProblem::i18n_key),
+        );
+        for k in keys {
+            assert!(tb.it.contains_key(k), "missing it key {k}");
+            assert!(tb.en.contains_key(k), "missing en key {k}");
+        }
+    }
+
     #[test]
     fn locale_parsing() {
         assert_eq!(Lang::from_locale("en_US.UTF-8"), Some(Lang::En));
