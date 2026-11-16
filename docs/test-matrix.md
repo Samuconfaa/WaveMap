@@ -84,6 +84,13 @@ Valori analitici di riferimento (default: 2.45 GHz / 5.50 GHz, `n = 2`, TX 20 dB
 | T66 | Regressione | `apartment_2br` | Simulare con default | Valori sulle sonde entro ±0.5 dB dai golden | A | 12 | ✅ | `regression::t66_*`: 10 sonde × 2 bande; golden in `tests/fixtures/apartment_2br.golden.json`, rivisti a mano contro spazio libero e perdita dei muri |
 | T67 | Regressione | `townhouse_2floor` | Simulare con default | Valori sulle sonde entro ±0.5 dB dai golden | A | 12 | ✅ | `regression::t67_*`: 5 sonde per piano × 2 piani × 2 bande; piano superiore ≈ −44 dBm a 2.4 GHz (soletta 18 dB) |
 | T68 | Router | Posizionamento | Piazzare, spostare, ruotare | Posizione/orientamento aggiornati, annulla funziona | M | 05 | ✅ | macOS: piazza, proprietà, annulla; it-13: trascinamento (3,00;4,00 → 3,70;2,70 con aggancio) e maniglia di rotazione (0° → −90°) provati a mano · `t68_router_place_move_rotate_with_undo` |
+| T71 | Risultati | Scala della potenza | Scala fissa e adattata alla pianta | Fissa −90…−20; adattata a multipli di 5 dB, ampiezza ≥ 20 dB; ≥ 3 colori nel soggiorno di riferimento | A | 15 | ✅ | `t71fixed_scale_reaches_minus_20_dbm`, `t71fitted_scale_covers_the_indoor_cells_with_round_ends`, `t71fitted_scale_spreads_the_living_room_colours` (soggiorno a 2,4 GHz: escursione dei colori 0,14 con la scala fissa, 0,50 con l'adattata); a vista: legenda −40…−15 dBm con nota |
+| T72 | Risultati | Legenda e PNG | Legenda e PNG con la scala in uso | Valori coincidenti con la scala scelta | A + M | 15 | ✅ | `t72simple_png_follows_the_scale_mode`; a vista: legenda con i valori della scala in uso e nota "colori adattati" |
+| T73 | i18n | Cambio lingua | Menu Vista → Lingua | Testi aggiornati senza riavvio; scelta mantenuta al riavvio | A + M | 15 | ✅ | `t73languages_round_trip_through_their_codes`; a vista (macOS): tutti i testi passano all'inglese senza riavvio, lingua mantenuta al riavvio |
+| T74 | Persistenza | Preferenze | Lingua, tema, modalità avanzata | Round-trip, migrazione v1 → v2, file illeggibile → default con avviso | A | 15 | ✅ | `t74v1_file_is_migrated_and_keeps_the_language`, `t74preferences_are_applied_and_saved`, round-trip e file danneggiato in `core::preferences` |
+| T75 | Accessibilità | Tema | Tema chiaro e scuro dal menu | Contrasto etichette ≥ 4,5:1; nessun testo illeggibile | A + M | 15 | ✅ | `t75boxed_labels_are_readable_on_every_colour` (≥ 4,5:1 su 21 colori della scala e sui due sfondi), `t75router_label_avoids_room_labels`, `t75room_label_moves_off_the_router`; a vista: tema chiaro su tutti i pannelli, heatmap e legenda |
+| T76 | UI | Testi | Nome nel catalogo, riga della velocità | Nessuna ripetizione del produttore; "massimo teorico" nella statistica | A | 15 | ✅ | `t76vendor_is_not_repeated_in_the_label`, `t76mean_speed_says_theoretical_maximum`; a vista in italiano e inglese |
+| T77 | Modello | UTD indipendente | Coefficiente UTD contro formula valutata a mano | Scarto ≤ 0,1 dB in tre punti | A | 15 | ✅ | `t77edge_loss_matches_an_independent_evaluation`: scarto < 0,0001 dB nei tre punti (22,6296 / 6,0099 / 22,0554 dB) |
 | T69 | Editor | Disegno e materiali | Disegnare muro, porta, finestra | Oggetti creati con materiale e spessore | M | 04 | ✅ | Eseguito su macOS pilotando l'app (clic reali, 15 nov 2026): casa 9×4 m con 2 tramezzi, porta e finestra, partizione cambiata in cartongesso; annulla/ripristino da tastiera; salva (dialogo nativo) e riapri identica. Limiti: solo macOS, nessun test di Windows/Linux |
 | T70 | Editor | Rilevamento stanze | Chiudere un ciclo | Stanza rilevata, rinominabile | A | 04 | ✅ | `closing_a_loop_detects_a_room`, `three_room_house_survives_save_and_reload` (3 stanze da cicli chiusi, nome assegnato e salvato). Rinomina dal pannello provata a mano (Salotto, Camera) e ricaricata |
 
@@ -127,10 +134,16 @@ Valori analitici di riferimento (default: 2.45 GHz / 5.50 GHz, `n = 2`, TX 20 dB
 | B06 | Dopo *Apri* o *Nuovo* restava visibile la heatmap del progetto precedente (gli id dei piani coincidono), segnata solo come "non aggiornata" | Media | 13 | Risolto |
 | B07 | Dopo una calibrazione la tabella del report allargava il pannello dei risultati fino a coprire tutta la pianta | Media | 13 | Risolto |
 | B08 | Il messaggio dopo "Applica al progetto" citava Ctrl+Z anche su macOS (dove è Cmd+Z) | Bassa | 13 | Risolto |
+| B09 | In inglese il contatore dei controlli diceva "1 errors" | Bassa | 15 | Risolto |
+| B10 | Con il router al centro della stanza il suo nome copriva l'etichetta della stanza anche dopo il primo spostamento (tutte le posizioni vicine occupate) | Bassa | 15 | Risolto |
 
 Usare ID `B01`, `B02`, … con gravità Alta/Media/Bassa e stato Aperto/Risolto.
 
 ## Esito complessivo
+
+Dopo it-15 (16 nov 2026): T71-T77 ✅ (difetti D1-D6 della verifica del 16 nov 2026 chiusi), 2 bug bassi
+trovati e risolti (B09, B10). Matrice: **94 test su 95 passati**, 1 parziale (T65, Windows/Linux senza prova
+manuale). Modalità avanzata (V1) verificata a mano: funziona, nessun bug.
 
 Dopo it-13 (16 nov 2026, release v0.1.0): **87 test della matrice su 88 passati**, 1 parziale.
 

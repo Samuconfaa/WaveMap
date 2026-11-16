@@ -7,9 +7,21 @@ Tutte le modifiche rilevanti di WaveMap RF. Formato ispirato a
 ## [Non rilasciato]
 
 ### Aggiunto
+- Menu *Vista* → *Lingua* (italiano / inglese) e *Tema* (sistema / chiaro / scuro), salvati nelle preferenze
+  (formato v2: un file v0.1.0 viene aggiornato da solo).
+- Scelta dei colori del segnale: *Fissi* o *Adattati* alla pianta.
+- Test della diffrazione UTD contro un valore calcolato indipendentemente dal codice.
 - Icona dell'applicazione (pianta con heatmap e router), con angoli arrotondati come le icone di
   macOS, mostrata nella barra del titolo, nella barra delle applicazioni e nel Dock. File `.icns`
   per macOS in `src/wavemap-app/assets/icon/`.
+
+### Modificato
+- Scala fissa del segnale da −90…−30 a −90…−20 dBm: vicino al router si vedono di nuovo le sfumature. I colori dei
+  PNG esportati con la v0.1.0 non sono confrontabili con quelli nuovi.
+- "Velocità media (massimo teorico)", con spiegazione al passaggio del mouse.
+- Nel catalogo il produttore non viene più ripetuto ("Generic Wi-Fi 6…" invece di "Generic Generic Wi-Fi 6…").
+- Sopra la heatmap le etichette hanno un fondo scuro; nome del router ed etichetta della stanza non si sovrappongono.
+- Contatore dei controlli scritto come "Errori: 1 · Avvisi: 0" (in inglese era "1 errors").
 
 ## [0.1.0] - 2026-11-16
 

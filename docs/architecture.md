@@ -30,7 +30,7 @@ dipendono solo da `PropagationModel` e dalle tabelle di parametri.
 | `core::validation` | `validate_floor` / `validate_project` → elenco di `Issue` (errore/avviso, posizione, messaggio i18n) |
 | `core::persistence` | `save_project`/`load_project`: JSON `schema_version`, DTO congelati (`schema_v1`), catena di migrazioni (`migrate`), scrittura atomica, limite 50 MB, controllo di integrità (`Project::check_integrity`) |
 | `core::router_db` | `RouterCatalog`: DB incorporato (sola lettura, `data/routers.json`) + DB utente nella cartella di configurazione; voci non valide scartate con avviso |
-| `core::preferences` | Preferenze dell'app (lingua, modalità avanzata) nella cartella di configurazione |
+| `core::preferences` | Preferenze dell'app (lingua, tema, modalità avanzata; schema v2) nella cartella di configurazione |
 | `core::measurements` | Parsing e validazione del CSV di calibrazione (crate `csv`): errori per riga con numero e motivo, errori sull'intero file (dimensione, righe, UTF-8, intestazione, vuoto) |
 | `sim::scene` | Compila un piano in `Scene`: segmenti con materiale/spessore, aperture, spigoli (wedge), griglia uniforme di accelerazione |
 | `sim::pathloss`, `walls`, `interfloor` | Perdita di propagazione, perdita nei muri (dB/cm × obliquità), perdita per solaio |
@@ -310,7 +310,7 @@ Con D=3 su piani molto partizionati la preparazione delle catene cresce molto (p
 | Progetto | JSON (`.wmap.json`), `schema_version` intero | Piani, muri, aperture, router (con snapshot delle specifiche), impostazioni, tabelle |
 | DB router incorporato | JSON (`include_str!`), `db_version` | Elenco `RouterSpec` |
 | DB router utente | JSON nella cartella di configurazione (`directories`) | Come sopra |
-| Preferenze | JSON nella cartella di configurazione | Lingua, modalità avanzata, ultimo percorso |
+| Preferenze | JSON nella cartella di configurazione | Lingua, tema, modalità avanzata (schema v2, `docs/api-notes.md`) |
 | Misure | CSV `x,y,floor,dbm,band` | Solo input |
 | Export | PNG, JSON | Scritti nel percorso scelto |
 
@@ -377,7 +377,7 @@ implementazione originale). Nessun codice copyleft.
 | D23 | Router: la voce di catalogo viene copiata nell'istanza (snapshot); i router si agganciano solo alla griglia (mai agli estremi dei muri, per non finire dentro un muro). Il pattern settoriale è una proprietà dell'istanza, modificabile solo in modalità avanzata (flag di sessione) | Il progetto non dipende dal catalogo dell'utente; i parametri RF restano nascosti di default |
 
 | D24 | Risultati per (piano, banda) in memoria; throughput, zone morte e statistiche derivati dal risultato salvato; legenda dentro il canvas | Cambiare soglia, sensibilità o tabella non costa una simulazione; un ritaglio del canvas basta per un PNG con legenda |
-| D25 | Scala dei dBm fissa (−90…−30 dBm), scala dei Mbps da 0 alla prima tacca sopra il massimo | Colori confrontabili tra simulazioni per la potenza; per i Mbps il massimo dipende troppo da standard e larghezza per una scala fissa |
+| D25 | Scala dei dBm fissa (−90…−30 dBm; **sostituita da D35** in it-15), scala dei Mbps da 0 alla prima tacca sopra il massimo | Colori confrontabili tra simulazioni per la potenza; per i Mbps il massimo dipende troppo da standard e larghezza per una scala fissa |
 | D26 | Schema del progetto v2 con `tables.throughput`; il modulo `schema` descrive solo l'ultima versione, le precedenti passano dalle migrazioni JSON | Evita di duplicare tutti i DTO a ogni versione |
 | D27 | Calibrazione applicata alle tabelle esistenti (esponente in `settings`, attenuazioni in `tables.attenuation`), senza sezione `calibration` nel file | Nessun cambio di schema; il report non si salva (si ricalcola dal CSV), la sezione arriverà se servirà (non servita in it-12) |
 | D28 | Generatore pseudo-casuale proprio (SplitMix64) per split e partenze | Determinismo garantito e nessuna crate `rand` per due usi |
@@ -387,6 +387,9 @@ implementazione originale). Nessun codice copyleft.
 | D32 | Pannelli laterali al massimo al 35 % della larghezza della finestra; il pannello dei risultati scorre anche in orizzontale | Le tabelle della calibrazione allargavano il pannello fino a coprire la pianta (B07) |
 | D33 | Distribuzione solo tramite archivi su GitHub Releases (`release.yml` su tag `vX.Y.Z`, `scripts/package.sh`), crate con `publish = false` | È un'applicazione, non una libreria; il nome base "wavemap" è affollato (R6). Build con `--locked` e toolchain stable: due build della stessa revisione danno lo stesso binario |
 | D34 | Icona disegnata da codice (`examples/gen_icon.rs`, solo crate `png`), incorporata nell'eseguibile e impostata a runtime con `ViewportBuilder::with_icon` | Riproducibile e senza strumenti grafici esterni. Forma come le icone macOS: corpo di 824 px su 1024 con margine trasparente e ombra; angoli a superellisse (raggio 290 px, esponente 4) raccordati a lati dritti. Il runtime copre barra del titolo, barra delle applicazioni e Dock; restano fuori l'icona del file `.exe` (risorsa Windows) e un bundle `.app` per il Finder, che richiedono passi di build in più |
+| D35 | Potenza: scala fissa −90…−20 dBm (default) oppure adattata alla pianta, a scelta nel pannello dei risultati; la scelta è uno stato della vista e vale anche per il PNG semplice | Con il massimo a −30 dBm la stanza del router era tutta di un colore (D1 della verifica del 16 nov 2026). La scala adattata usa le celle dentro le stanze, estremi a multipli di 5 dB, ampiezza ≥ 20 dB; la legenda lo dichiara. La fissa resta il default perché permette di confrontare simulazioni |
+| D36 | Lingua e tema scelti dal menu Vista e salvati nelle preferenze (schema v2, campo `theme`); la lingua si applica in `main` prima di aprire la finestra | Prima l'inglese era raggiungibile solo con `LANG` e il tema chiaro mai; un errore sulle preferenze va nella barra di stato, non blocca l'avvio |
+| D37 | Etichette sopra la heatmap su un riquadro scuro (nero al 73 %) con testo bianco; l'etichetta di una stanza scende sotto un router che la coprirebbe e il nome del router cerca il primo posto libero (destra-sopra, poi sopra / sotto / sinistra / destra a 12-48 pt) | Contrasto ≥ 4,5:1 su ogni colore della scala e su entrambi i temi (test T75); regola semplice e deterministica |
 
 ## Sicurezza e robustezza
 

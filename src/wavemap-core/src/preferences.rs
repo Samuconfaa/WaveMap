@@ -1,4 +1,7 @@
-//! App preferences (language, advanced mode) stored in the configuration folder.
+//! App preferences (language, theme, advanced mode) stored in the configuration folder.
+//!
+//! Versions: v1 had `lang` and `advanced_mode`; v2 adds `theme`. A v1 file is migrated on load
+//! (the theme starts at [`Theme::System`]) and written back as v2 on the next save.
 
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -9,11 +12,29 @@ use serde::{Deserialize, Serialize};
 use crate::persistence::{PersistError, read_text_limited, write_atomic_with};
 
 /// Current version of the preferences file.
-pub const PREFS_SCHEMA_VERSION: u32 = 1;
+pub const PREFS_SCHEMA_VERSION: u32 = 2;
 const MAX_PREFS_BYTES: u64 = 64 * 1024;
 
 fn default_version() -> u32 {
     PREFS_SCHEMA_VERSION
+}
+
+/// Colour theme of the window.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Theme {
+    /// Follow the operating system.
+    #[default]
+    System,
+    /// Light theme.
+    Light,
+    /// Dark theme.
+    Dark,
+}
+
+impl Theme {
+    /// Every theme, in menu order.
+    pub const ALL: [Self; 3] = [Self::System, Self::Light, Self::Dark];
 }
 
 /// User preferences. Unknown or missing fields fall back to defaults.
@@ -28,6 +49,9 @@ pub struct Preferences {
     /// Show the advanced (RF) parameters.
     #[serde(default)]
     pub advanced_mode: bool,
+    /// Colour theme (v2).
+    #[serde(default)]
+    pub theme: Theme,
 }
 
 impl Default for Preferences {
@@ -36,6 +60,7 @@ impl Default for Preferences {
             schema_version: PREFS_SCHEMA_VERSION,
             lang: None,
             advanced_mode: false,
+            theme: Theme::System,
         }
     }
 }
@@ -61,7 +86,17 @@ impl Preferences {
                 supported: PREFS_SCHEMA_VERSION,
             });
         }
-        Ok(prefs)
+        Ok(prefs.migrated())
+    }
+
+    /// Brings an older file up to the current version. v1 -> v2: no `theme` field, which serde
+    /// already filled with the default; only the version changes.
+    fn migrated(mut self) -> Self {
+        if self.schema_version < 2 {
+            self.schema_version = 2;
+            self.theme = Theme::System;
+        }
+        self
     }
 
     /// Saves atomically, creating the folder if needed.
@@ -97,10 +132,38 @@ mod tests {
         let p = Preferences {
             lang: Some("en".into()),
             advanced_mode: true,
+            theme: Theme::Dark,
             ..Preferences::default()
         };
         p.save(&path).unwrap();
         assert_eq!(Preferences::load(&path).unwrap(), p);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn t74v1_file_is_migrated_and_keeps_the_language() {
+        let dir = tmp("v1");
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("p.json");
+        std::fs::write(
+            &path,
+            r#"{"schema_version": 1, "lang": "en", "advanced_mode": true}"#,
+        )
+        .unwrap();
+        let p = Preferences::load(&path).unwrap();
+        assert_eq!(p.schema_version, PREFS_SCHEMA_VERSION);
+        assert_eq!(p.lang.as_deref(), Some("en"));
+        assert!(p.advanced_mode);
+        assert_eq!(p.theme, Theme::System);
+        // Saved back as v2 with the theme.
+        let p2 = Preferences {
+            theme: Theme::Light,
+            ..p
+        };
+        p2.save(&path).unwrap();
+        let text = std::fs::read_to_string(&path).unwrap();
+        assert!(text.contains("\"theme\": \"light\"") && text.contains("\"schema_version\": 2"));
+        assert_eq!(Preferences::load(&path).unwrap(), p2);
         std::fs::remove_dir_all(&dir).unwrap();
     }
 

@@ -7,14 +7,17 @@ use eframe::egui::{
     self, Align2, Context, Key, KeyboardShortcut, Modifiers, RichText, ViewportCommand,
 };
 use wavemap_core::measurements::{MAX_BYTES, MeasurementError};
+use wavemap_core::preferences::default_prefs_path;
 use wavemap_core::router_db::default_user_db_path;
-use wavemap_core::{Band, PersistError, RouterCatalog, load_project, save_project};
+use wavemap_core::{
+    Band, PersistError, Preferences, RouterCatalog, Theme, load_project, save_project,
+};
 
 use crate::calib::CalibRunner;
 use crate::export::{self, PendingShot, ShotPoll};
 use crate::i18n::t;
 use crate::jobs::{CellInfo, SimRunner, fill};
-use crate::results::{ResultView, format_value};
+use crate::results::{ResultView, ScaleMode, format_value};
 use crate::state::{AppState, Selection, UserError};
 use crate::ui::canvas::{self, Editor};
 use crate::ui::colormap::router_color;
@@ -48,11 +51,46 @@ pub struct WaveMapApp {
     calib: CalibRunner,
     band: Band,
     view: ResultView,
+    /// Fixed or fitted power colours (view state, not saved in the project).
+    scale_mode: ScaleMode,
     shot: Option<PendingShot>,
     /// Last export outcome, shown in the status bar.
     notice: Option<String>,
     /// Values of the result under the pointer (computed while preparing the frame).
     probe: Option<CellInfo>,
+    /// Saved preferences (language, theme, advanced mode).
+    prefs: Preferences,
+    /// Where the preferences are saved; `None` when no configuration folder exists.
+    prefs_path: Option<PathBuf>,
+}
+
+/// Loads the preferences. A missing file gives the defaults; a damaged one gives the defaults
+/// and a message for the status bar (never blocking: the app must start).
+pub fn load_prefs() -> (Preferences, Option<PathBuf>, Option<String>) {
+    let path = default_prefs_path();
+    match path.as_deref().map(Preferences::load) {
+        Some(Ok(p)) => (p, path, None),
+        Some(Err(e)) => (Preferences::default(), path, Some(e.to_string())),
+        None => (Preferences::default(), None, None),
+    }
+}
+
+/// egui theme of a preference.
+fn theme_preference(theme: Theme) -> egui::ThemePreference {
+    match theme {
+        Theme::System => egui::ThemePreference::System,
+        Theme::Light => egui::ThemePreference::Light,
+        Theme::Dark => egui::ThemePreference::Dark,
+    }
+}
+
+/// i18n key of a theme name.
+fn theme_key(theme: Theme) -> &'static str {
+    match theme {
+        Theme::System => "view.theme.system",
+        Theme::Light => "view.theme.light",
+        Theme::Dark => "view.theme.dark",
+    }
 }
 
 impl Default for WaveMapApp {
@@ -84,9 +122,12 @@ impl Default for WaveMapApp {
             calib: CalibRunner::default(),
             band: Band::Ghz2_4,
             view: ResultView::default(),
+            scale_mode: ScaleMode::default(),
             shot: None,
             notice: None,
             probe: None,
+            prefs: Preferences::default(),
+            prefs_path: None,
         }
     }
 }
@@ -151,6 +192,36 @@ fn persist_error(e: &PersistError) -> UserError {
 }
 
 impl WaveMapApp {
+    /// App with the saved preferences applied (theme, advanced mode). The language is set by
+    /// `main` before the window opens. `prefs_error` is a load problem to show in the status bar.
+    pub fn with_prefs(
+        ctx: &Context,
+        prefs: Preferences,
+        prefs_path: Option<PathBuf>,
+        prefs_error: Option<String>,
+    ) -> Self {
+        let mut app = Self::default();
+        ctx.set_theme(theme_preference(prefs.theme));
+        app.state.advanced = prefs.advanced_mode;
+        app.notice = prefs_error.map(|e| fill(&t("prefs.load_error"), &[("detail", e)]));
+        app.prefs = prefs;
+        app.prefs_path = prefs_path;
+        app
+    }
+
+    /// Saves the preferences after a change from the menu. A failure is reported in the status
+    /// bar; the change stays in effect for this session.
+    fn save_prefs(&mut self) {
+        self.prefs.lang = Some(crate::i18n::lang().code().to_string());
+        self.prefs.advanced_mode = self.state.advanced;
+        let Some(path) = &self.prefs_path else {
+            return;
+        };
+        if let Err(e) = self.prefs.save(path) {
+            self.notice = Some(fill(&t("prefs.save_error"), &[("detail", e.to_string())]));
+        }
+    }
+
     // ---- file actions ------------------------------------------------------------------
 
     fn do_new(&mut self) {
@@ -334,11 +405,40 @@ impl WaveMapApp {
             ui.menu_button(t("menu.view"), |ui| {
                 ui.checkbox(&mut self.editor.show_grid, t("view.grid"));
                 ui.checkbox(&mut self.show_validation, t("view.validation"));
-                ui.checkbox(&mut self.state.advanced, t("view.advanced"));
+                if ui
+                    .checkbox(&mut self.state.advanced, t("view.advanced"))
+                    .changed()
+                {
+                    self.save_prefs();
+                }
                 if ui.button(t("view.fit")).clicked() {
                     self.editor.view.needs_fit = true;
                     ui.close();
                 }
+                ui.separator();
+                ui.menu_button(t("view.language"), |ui| {
+                    let current = crate::i18n::lang();
+                    for lang in crate::i18n::Lang::ALL {
+                        if ui.radio(current == lang, lang.native_name()).clicked() {
+                            crate::i18n::set_lang(lang);
+                            self.save_prefs();
+                            ui.close();
+                        }
+                    }
+                });
+                ui.menu_button(t("view.theme"), |ui| {
+                    for theme in Theme::ALL {
+                        if ui
+                            .radio(self.prefs.theme == theme, t(theme_key(theme)))
+                            .clicked()
+                        {
+                            self.prefs.theme = theme;
+                            ui.ctx().set_theme(theme_preference(theme));
+                            self.save_prefs();
+                            ui.close();
+                        }
+                    }
+                });
             });
         });
     }
@@ -485,7 +585,7 @@ impl WaveMapApp {
         let Some(f) = self.sim.result_mut(self.state.floor, self.band) else {
             return;
         };
-        let img = export::simple_png_of(f, &self.state.project, self.view);
+        let img = export::simple_png_of(f, &self.state.project, self.view, self.scale_mode);
         let r = export::write_png(path, &img);
         self.finish_export(path, r);
         if fallback && self.notice.is_some() {
@@ -627,7 +727,7 @@ impl WaveMapApp {
                     .collect(),
             ),
             view => LegendBody::Gradient {
-                scale: f.scale(project, view),
+                scale: f.scale(project, view, self.scale_mode),
                 view,
             },
         };
@@ -645,6 +745,9 @@ impl WaveMapApp {
                 ),
                 true,
             ));
+        }
+        if self.view == ResultView::Power && self.scale_mode == ScaleMode::Fitted {
+            notes.push((t("legend.fitted"), false));
         }
         if f.is_stale() {
             notes.push((t("legend.stale"), true));
@@ -820,6 +923,7 @@ impl eframe::App for WaveMapApp {
             self.state.floor,
             self.band,
             self.view,
+            self.scale_mode,
         );
         self.editor.legend = self.legend();
         self.editor.markers = self.calib.markers(self.state.floor, self.band);
@@ -885,6 +989,7 @@ impl eframe::App for WaveMapApp {
                         &mut self.sim,
                         &mut self.band,
                         &mut self.view,
+                        &mut self.scale_mode,
                     );
                     // RF parameters stay hidden until advanced mode (T63).
                     if self.state.advanced {
@@ -921,6 +1026,46 @@ impl eframe::App for WaveMapApp {
 mod dialog_tests {
     use super::*;
     use wavemap_sim::SimError;
+
+    /// T74/T75 (app side): saved preferences are applied at start and saved after a change;
+    /// a load problem is a status-bar message, not a dialog.
+    #[test]
+    fn t74preferences_are_applied_and_saved() {
+        let dir = std::env::temp_dir().join(format!("wavemap-app-prefs-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let path = dir.join("preferences.json");
+        let ctx = Context::default();
+        let prefs = Preferences {
+            theme: Theme::Light,
+            advanced_mode: true,
+            ..Preferences::default()
+        };
+        let mut app =
+            WaveMapApp::with_prefs(&ctx, prefs, Some(path.clone()), Some("broken".into()));
+        assert!(app.state.advanced);
+        assert_eq!(
+            ctx.options(|o| o.theme_preference),
+            egui::ThemePreference::Light
+        );
+        assert!(app.state.error.is_none(), "never a blocking dialog");
+        assert!(app.notice.as_deref().is_some_and(|n| n.contains("broken")));
+
+        app.state.advanced = false;
+        app.prefs.theme = Theme::Dark;
+        app.save_prefs();
+        let saved = Preferences::load(&path).expect("saved");
+        assert!(!saved.advanced_mode);
+        assert_eq!(saved.theme, Theme::Dark);
+        assert_eq!(saved.lang.as_deref(), Some(crate::i18n::lang().code()));
+        std::fs::remove_dir_all(&dir).expect("cleanup");
+    }
+
+    #[test]
+    fn t73languages_round_trip_through_their_codes() {
+        for lang in crate::i18n::Lang::ALL {
+            assert_eq!(crate::i18n::Lang::from_locale(lang.code()), Some(lang));
+        }
+    }
 
     #[test]
     fn sim_error_detail_only_when_it_adds_something() {
