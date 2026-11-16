@@ -2,6 +2,7 @@
 #![forbid(unsafe_code)]
 
 mod app;
+mod calib;
 mod export;
 mod i18n;
 mod jobs;
