@@ -65,14 +65,16 @@ In `<cartella di configurazione>/preferences.json`: `{ "schema_version": 1, "lan
 
 ### 2. CSV di calibrazione
 
-Intestazione obbligatoria: `x,y,floor,dbm,band`. Separatore `,`, punto decimale `.`, codifica UTF-8, fine riga LF o CRLF.
+Intestazione obbligatoria: `x,y,floor,dbm,band` (it-11: colonne in qualsiasi ordine, nomi senza distinzione di maiuscole).
+Separatore `,`, punto decimale `.`, codifica UTF-8 (BOM ammesso), fine riga LF o CRLF. Spazi attorno ai valori ignorati,
+righe vuote saltate.
 
 | Colonna | Tipo | Regole |
 |---|---|---|
-| `x`, `y` | numero (m) | Nel riquadro del piano indicato; non dentro un muro |
-| `floor` | intero (indice da 0) **oppure** nome del piano | Deve esistere |
+| `x`, `y` | numero (m) | Nel riquadro dei muri del piano indicato; non dentro un muro (distanza dall'asse < metà spessore) |
+| `floor` | intero (indice da 0) **oppure** nome del piano | Deve esistere (prima l'indice, poi il nome esatto) |
 | `dbm` | numero | Tra −110 e 0 |
-| `band` | testo | `2.4`, `2.4GHz`, `5`, `5GHz` |
+| `band` | testo | `2.4`, `2.4GHz`, `5`, `5GHz` (anche `2.4 GHz`, maiuscole indifferenti) |
 
 ```csv
 x,y,floor,dbm,band
@@ -83,6 +85,10 @@ x,y,floor,dbm,band
 
 Errori per riga (la riga è scartata, le altre restano): coordinate fuori dal piano, piano inesistente, banda non valida, numero non valido,
 `dbm` fuori intervallo. Limiti: massimo 100.000 righe e 10 MB. L'esito include numero di riga e motivo.
+Rifiutano l'intero file: oltre i limiti (la dimensione si controlla prima di leggere), non UTF-8, intestazione mancante o senza
+una delle cinque colonne, nessuna riga di dati, struttura CSV non leggibile. Una riga con un numero di campi diverso
+dall'intestazione è scartata. Il CSV non viene salvato nel progetto; i parametri calibrati, se applicati, finiscono in
+`settings.path_loss_exponent` e `tables.attenuation` (nessun cambio di schema, it-11).
 
 ### 3. Progetto (`.wmap.json`)
 

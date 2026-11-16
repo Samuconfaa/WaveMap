@@ -238,6 +238,32 @@ parametri avanzati nascosti di default, export PNG (screenshot e CPU) e JSON.
 Rendere usabile il risultato da un utente non esperto (disclaimer sempre visibile, linguaggio semplice, tratteggio leggibile
 anche senza colori) senza far ripetere la simulazione per i parametri di sola lettura.
 
+## Prompt 07 (it-11)
+
+### Contesto
+Calibrazione con misure reali: import del CSV, fit per banda, report prima/dopo, scelta di applicare.
+
+### Prompt
+```
+procedi con la it 11
+```
+poi `Sì, parti` (approvazione del piano).
+
+### Output utile
+Parser del CSV con errori per riga, Nelder-Mead originale con vincoli di box e 5 partenze deterministiche, obiettivo con
+regolarizzazione sui soli parametri identificabili, report RMSE/MAE/bias/massimo su addestramento e validazione, pannello di
+calibrazione con linguaggio semplice e marcatori sulla mappa, applicazione annullabile.
+
+### Decisioni prese dall'AI (da rivedere)
+- Parametri applicati alle tabelle esistenti, senza cambio di schema (D27); il report non si salva.
+- Box delle attenuazioni `[0.1·θ0, max(5·θ0, 0.5)]` dB/cm; previsioni limitate a −110 dBm.
+- Materiali identificabili = attraversati dalla tratta diretta verso le misure di addestramento; solaio non calibrato.
+- SplitMix64 proprio per split e partenze (D28).
+
+### Motivazione
+Ridurre l'errore del modello vicino alle misure senza nascondere che altrove resta un'approssimazione; nessuna modifica
+al progetto finché l'utente non sceglie Applica.
+
 ---
 
 ## Osservazioni finali
